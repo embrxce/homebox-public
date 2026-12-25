@@ -1,0 +1,13 @@
+#!/bin/sh
+# Перезапускает дашборд, если Chrome открыт, а страница уже минуту не запрашивает данные
+# (бывает при холодном старте с медленного диска). Первые 3 минуты после запуска не вмешивается.
+K=tvdash-kiosk.service
+[ "$(systemctl show -P ActiveState $K)" = active ] || exit 0
+up=$(cut -d. -f1 /proc/uptime)
+since=$(($(systemctl show -P ActiveEnterTimestampMonotonic $K) / 1000000))
+[ $((up - since)) -ge 180 ] || exit 0
+# 503: сервер жив, страница молчит. Любой другой ответ перезапуском Chrome не лечится.
+code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/api/alive)
+[ "$code" = 503 ] || exit 0
+echo "страница не запрашивает данные, перезапускаю $K"
+exec systemctl --no-block restart $K

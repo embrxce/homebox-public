@@ -1,0 +1,11 @@
+[Unit]
+Description=valcoach: разбор новых повторов Valorant
+ConditionPathExists=/home/claude/vrf/me.txt
+
+[Service]
+Type=oneshot
+User=claude
+ExecStart=/home/claude/vrf/new.sh
+TimeoutStartSec=90min
+Nice=15
+IOSchedulingClass=idle

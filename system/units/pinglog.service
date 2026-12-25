@@ -1,0 +1,5 @@
+[Unit]
+Description=ping journal
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pinglog.sh

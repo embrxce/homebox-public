@@ -1,0 +1,9 @@
+[Unit]
+Description=Индекс поиска каждое утро, после ночных бэкапов
+
+[Timer]
+OnCalendar=*-*-* 06:50:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

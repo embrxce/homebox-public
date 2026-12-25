@@ -1,0 +1,11 @@
+[Unit]
+Description=tvdash: включить или выключить дашборд по наличию телевизора
+After=tvdash.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tvdash/tvdash-hotplug
+
+[Install]
+WantedBy=multi-user.target

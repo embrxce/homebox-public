@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# lab — тренажёр Linux: ломает учебную машину в контейнере и проверяет, починил ли ты её.
+set -uo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+STATE=${LAB_STATE:-$HOME/.local/share/homebox-lab}; mkdir -p "$STATE"
+IMG=homebox-lab; BOX=${LAB_BOX:-homebox-lab}; EXAM_MIN=45
+if docker info >/dev/null 2>&1; then D=(docker); else D=(sudo docker); fi
+b=$'\e[1m'; g=$'\e[32m'; r=$'\e[31m'; y=$'\e[33m'; z=$'\e[0m'
+die() { echo "$*" >&2; exit 1; }
+file() { local f; f=$(ls "$HERE"/tasks/"$(printf %02d "$((10#$1))")"-*.sh 2>/dev/null) || return 1; echo "$f"; }
+load() { local f; [[ $1 =~ ^[0-9]+$ ]] && f=$(file "$1") || die "Нет лабы «$1». Список: lab list"; . "$f"; }
+get() { cat "$STATE/$1" 2>/dev/null; }
+cur() { get current || die "Лаба не запущена. Начни: lab start 1"; }
+running() { [ "$("${D[@]}" inspect -f '{{.State.Running}}' "$BOX" 2>/dev/null)" = true ]; }
+need_box() { running || die "Машина не запущена. Подними заново: lab reset"; }
+inside() { "${D[@]}" exec -i "$BOX" bash -s; }
+
+box_up() {
+  "${D[@]}" image inspect $IMG >/dev/null 2>&1 || { echo "Собираю учебную машину, это один раз…"; "${D[@]}" build -t $IMG "$HERE" || die "Сборка не удалась"; }
+  "${D[@]}" rm -f "$BOX" >/dev/null 2>&1
+  local cg=(); [ "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs ] && cg=(--security-opt writable-cgroups=true)
+  # Порты наружу не публикуются, диски сервера внутри не видны, ресурсы ограничены.
+  "${D[@]}" run -d --name "$BOX" --hostname lab --memory 256m --memory-swap 256m --cpus 0.75 --pids-limit 200 \
+    --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt apparmor=unconfined --cgroupns=private "${cg[@]}" \
+    --tmpfs /run --tmpfs /run/lock $IMG >/dev/null || die "Контейнер не запустился"
+  local s
+  for _ in $(seq 40); do s=$("${D[@]}" exec "$BOX" systemctl is-system-running 2>/dev/null); [[ $s = running || $s = degraded ]] && return; sleep 0.5; done
+  die "systemd внутри не поднялся: ${D[*]} logs $BOX"
+}
+start() {
+  load "$1"; box_up
+  { declare -f setup; echo 'setup >/dev/null 2>&1'; } | inside
+  echo "$((10#$1))" > "$STATE/current"; date +%s > "$STATE/started"; echo 0 > "$STATE/hints"; rm -f "$STATE/peeked"
+  story
+  echo; echo "Зайти: ${b}lab sh${z}   выйти: exit   проверить: ${b}lab check${z}$([ -f "$STATE/exam" ] || echo "   подсказка: ${b}lab hint${z}")"
+}
+story() {
+  local n; n=$(cur) || exit 1; load "$n"
+  if [ -f "$STATE/exam" ]; then echo "${b}Экзамен, задание${z}"; else echo "${b}Лаба $n. $TITLE${z}  (сложность $LEVEL из 3; $TOPIC)"; fi
+  echo; echo "$STORY"
+}
+check_now() {
+  need_box
+  { echo 'F=0; t(){ local d=$1; shift; if "$@" >/dev/null 2>&1; then echo "  ✓ $d"; else echo "  ✗ $d"; F=1; fi; }'
+    declare -f check; echo 'check; exit $F'; } | inside
+}
+cmd_check() {
+  local n s h kind; n=$(cur) || exit 1; load "$n"; need_box
+  echo "Проверяю…"
+  if ! check_now; then echo "${y}Ещё не всё.${z}"; exit 1; fi
+  s=$(( $(date +%s) - $(get started) )); h=$(get hints)
+  kind=честно; [ "$h" != 0 ] && kind="подсказок $h"; [ -f "$STATE/peeked" ] && kind="с решением"
+  echo "$(date '+%F %H:%M');$n;$TITLE;$s;$kind;$([ -f "$STATE/exam" ] && echo экзамен || echo учёба)" >> "$STATE/results.csv"
+  echo "${g}Готово за $((s/60)) мин $((s%60)) с, $kind.${z}"
+  if [ -f "$STATE/exam" ]; then exam_next; return; fi
+  echo; echo "${b}Ответь вслух, как на собеседовании:${z}"; echo "$ASK"; echo; echo "Ответы: lab answers"
+  : > "$STATE/done.$n"
+}
+cmd_hint() {
+  [ -f "$STATE/exam" ] && die "На экзамене подсказок нет."
+  local n h; n=$(cur) || exit 1; load "$n"; h=$(get hints)
+  [ "$h" -ge "${#HINTS[@]}" ] && die "Подсказки кончились. Решение: lab solution"
+  echo "Подсказка $((h+1)) из ${#HINTS[@]}: ${HINTS[$h]}"; echo $((h+1)) > "$STATE/hints"
+}
+cmd_solution() {
+  [ -f "$STATE/exam" ] && die "На экзамене решений нет."
+  local n; n=$(cur) || exit 1; load "$n"; : > "$STATE/peeked"
+  declare -f solve | sed '1,2d;$d;s/^    //'; echo; echo "Прочитал? Теперь lab reset и сделай сам."
+}
+cmd_answers() {
+  [ -f "$STATE/exam" ] && die "Сначала закончи экзамен."
+  local n; n=$(cur) || exit 1; load "$n"; [ -f "$STATE/done.$n" ] || die "Сначала реши лабу, потом ответы."; echo "$ASK"; echo; echo "$ANSWER"
+}
+cmd_list() {
+  local f n best
+  for f in "$HERE"/tasks/*.sh; do . "$f"; n=$((10#$(basename "$f" | cut -c1-2)))
+    best=$(awk -F';' -v n=$n '$2==n && $5=="честно"{if(!k++||$4<m)m=$4} END{if(k)printf "✓ честно, лучшее %d:%02d",m/60,m%60}' "$STATE/results.csv" 2>/dev/null)
+    [ -z "$best" ] && grep -qs "^[^;]*;$n;" "$STATE/results.csv" && best="~ решена с помощью"
+    printf '%2d. [%s] %s (%s)  %s\n' "$n" "$LEVEL" "$TITLE" "$TOPIC" "$g$best$z"
+  done
+}
+exam_next() {
+  local q left; q=$(get exam); left=$(( EXAM_MIN*60 - ($(date +%s) - $(get exam_started)) ))
+  if [ "$left" -le 0 ]; then rm -f "$STATE/exam"; echo "${r}Время вышло. Экзамен не сдан.${z}"; return; fi
+  if [ -z "$q" ]; then rm -f "$STATE/exam"; echo "${g}${b}Экзамен сдан: 3 из 3, осталось $((left/60)) мин.${z}"; return; fi
+  echo "${q#* }" | grep -v "^$q\$" > "$STATE/exam"; [ "$q" = "${q#* }" ] && : > "$STATE/exam"
+  echo "Осталось $((left/60)) мин."; echo; start "${q%% *}"
+}
+cmd_exam() { ls "$HERE"/tasks/*.sh | xargs -n1 basename | cut -c1-2 | shuf -n3 | paste -sd' ' > "$STATE/exam"; date +%s > "$STATE/exam_started"
+  echo "${b}Экзамен: 3 случайные поломки, $EXAM_MIN минут, без подсказок. Сдаться: lab stop${z}"; exam_next; }
+cmd_selftest() {
+  # Каждая лаба обязана быть сломана после старта и чиниться своим решением.
+  local f n bad=0; STATE=$(mktemp -d); BOX=homebox-lab-selftest-$$
+  for f in "$HERE"/tasks/*.sh; do n=$((10#$(basename "$f" | cut -c1-2))); [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
+    start "$n" >/dev/null; if check_now >/dev/null; then echo "$n: ОШИБКА, проходит без решения"; bad=1; continue; fi
+    { declare -f solve; echo 'solve >/dev/null 2>&1'; } | inside
+    if out=$(check_now); then echo "$n: ок"; else echo "$n: ОШИБКА, решение не проходит"; echo "$out"; bad=1; fi
+  done; "${D[@]}" rm -f "$BOX" >/dev/null 2>&1; rm -rf "$STATE"; return $bad
+}
+case "${1:-help}" in
+  list) cmd_list;; start) [ $# -eq 2 ] || die "Какую? lab start 1"; rm -f "$STATE/exam"; start "$2";;
+  sh) need_box; "${D[@]}" exec -it -w /root "$BOX" bash;; story) story;; check) cmd_check;; hint) cmd_hint;;
+  solution) cmd_solution;; answers) cmd_answers;; reset) n=$(cur) || exit 1; start "$n";;
+  stop) "${D[@]}" rm -f "$BOX" >/dev/null 2>&1; rm -f "$STATE/current" "$STATE/exam"; echo "Машина удалена.";;
+  exam) cmd_exam;; stats) [ -s "$STATE/results.csv" ] && awk -F';' '{printf "%s  %2d. %s, %d:%02d, %s, %s\n",$1,$2,$3,$4/60,$4%60,$5,$6}' "$STATE/results.csv" || echo "Пока пусто.";;
+  selftest) shift; cmd_selftest "$@";;
+  *) cat <<'H'
+lab list         все лабы и твои результаты
+lab start 1      сломать машину и получить задание
+lab sh           зайти внутрь (выйти: exit)
+lab check        проверить, починил ли
+lab hint         подсказка (в результат запишется, что она была)
+lab solution     решение
+lab answers      ответы на вопросы собеседования
+lab reset        начать эту лабу заново
+lab story        показать задание ещё раз
+lab exam         экзамен: 3 случайные поломки, 45 минут, без подсказок
+lab stats        история попыток
+lab stop         удалить учебную машину
+H
+esac

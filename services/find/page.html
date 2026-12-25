@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поиск по файлам</title>
+<style>
+:root { --bg: #f6f5f2; --ink: #1c1b19; --dim: #6a675f; --line: #d9d6ce; --mark: #ffe08a; --link: #1f4fa3; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171614; --ink: #ece9e2; --dim: #a09c92; --line: #35332f; --mark: #6b5310; --link: #9dbdf5; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+input { width: 100%; font: inherit; font-size: 22px; padding: 10px 0; border: 0; border-bottom: 2px solid var(--ink); background: none; color: inherit; border-radius: 0; }
+input:focus { outline: none; border-color: var(--link); }
+input::placeholder { color: var(--dim); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 8px; }
+button { font: inherit; background: none; border: 0; padding: 8px 0; color: var(--dim); cursor: pointer; }
+button:hover, button[aria-pressed=true] { color: var(--ink); }
+button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+#note { color: var(--dim); min-height: 24px; margin: 0; }
+article { padding: 18px 0; border-bottom: 1px solid var(--line); }
+h2 { font-size: 18px; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+h2 a { color: var(--link); text-decoration: none; }
+h2 a:hover { text-decoration: underline; }
+article .where { color: var(--dim); display: block; padding: 2px 0; text-align: left; font-size: 14px; overflow-wrap: anywhere; }
+article p { margin: 6px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+mark { background: var(--mark); color: inherit; }
+img, video { display: block; max-width: 100%; max-height: 420px; margin-top: 10px; background: #000; }
+.marks button { display: block; text-align: left; color: var(--link); padding: 5px 0; }
+</style>
+<main>
+  <form role="search"><input id="q" type="search" placeholder="Найти своими словами" aria-label="Запрос" autocomplete="off" autofocus></form>
+  <nav id="kinds" aria-label="Где искать"></nav>
+  <p id="note" role="status"></p>
+  <section id="out"></section>
+</main>
+<script>
+const $ = s => document.querySelector(s), q = $('#q'), out = $('#out'), note = $('#note')
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+let kind = '', turn = 0, stat = {}
+const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+
+function lit(text) {
+  const words = (q.value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).map(w => w.length < 5 ? w : w.slice(0, Math.max(4, w.length - 2)))
+  if (!words.length) return [text]
+  return text.split(new RegExp('(?<![\\p{L}\\p{N}])((?:' + words.join('|') + ')[\\p{L}\\p{N}]*)', 'giu')).map((s, i) => i % 2 ? el('mark', {}, s) : s)
+}
+
+function card(x) {
+  const url = '/file?id=' + x.id, a = el('article', {}, el('h2', {}, el('a', {href: url, target: '_blank', rel: 'noopener'}, x.title)))
+  const where = [x.kind !== 'Клип' && x.kind, x.day].filter(Boolean).join(', ')
+  if (x.shown) {
+    const b = el('button', {className: 'where', title: 'Скопировать путь'}, x.shown + (where ? ' · ' + where : ''))
+    b.onclick = () => {
+      const t = el('textarea', {value: x.shown}); document.body.append(t); t.select(); document.execCommand('copy'); t.remove()
+      note.textContent = 'Путь скопирован'
+    }
+    a.append(b)
+  } else a.append(el('span', {className: 'where'}, where))
+  if (x.image) a.append(el('img', {src: url, loading: 'lazy', alt: x.title}))
+  let v
+  if (x.video) a.append(v = el('video', {src: url, controls: true, preload: 'none'}))
+  if (x.marks?.length) a.append(el('div', {className: 'marks'}, ...x.marks.map(m => {
+    const b = el('button', {}, clock(m.t) + ' ' + m.text)
+    b.onclick = () => { v.preload = 'auto'; const go = () => { v.currentTime = Math.max(0, m.t - 8); v.play() }; v.readyState ? go() : (v.onloadedmetadata = go, v.load()) }
+    return b
+  })))
+  else if (!x.image || x.kind === 'Клип') x.text && a.append(el('p', {}, ...lit(x.text)))
+  return a
+}
+
+async function run() {
+  const mine = ++turn, text = q.value.trim(), clips = kind === 'Клип' && !text
+  history.replaceState(null, '', text || kind ? '?' + new URLSearchParams({q: text, kind}) : '/')
+  if (!text && !clips) { out.replaceChildren(); note.textContent = stat.files ? `Файлов в индексе: ${stat.files}, обновлён ${stat.indexed}` : 'Индекс ещё не собран'; return }
+  const slow = setTimeout(() => note.textContent = 'Ищу. Первый запрос после паузы идёт несколько секунд', 400)
+  try {
+    const r = await (await fetch(clips ? '/api/clips' : '/api/search?' + new URLSearchParams({q: text, kind}))).json()
+    if (mine !== turn) return
+    const items = clips ? r : r.items
+    note.textContent = !items.length ? (clips ? 'Клипов пока нет' : 'Ничего не нашлось') : clips || r.meaning ? '' : 'Серверу сейчас не хватает памяти, поэтому нашёл только по словам'
+    out.replaceChildren(...items.map(card))
+  } catch { if (mine === turn) note.textContent = 'Сервер не ответил. Проверь, включён ли Tailscale' }
+  finally { clearTimeout(slow) }
+}
+
+function kinds() {
+  $('#kinds').replaceChildren(...['', ...(stat.kinds || [])].map(k => {
+    const b = el('button', {type: 'button', ariaPressed: String(k === kind)}, k === '' ? 'Везде' : k === 'Клип' ? 'Клипы' : k)
+    b.onclick = () => { kind = k; kinds(); run() }
+    return b
+  }))
+}
+let wait
+q.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 500) }
+$('form').onsubmit = e => { e.preventDefault(); clearTimeout(wait); run() }
+const p = new URLSearchParams(location.search)
+q.value = p.get('q') || ''; kind = p.get('kind') || ''
+fetch('/api/stat').then(r => r.json()).then(s => { stat = s; kinds(); run() }).catch(run)
+</script>
+</html>

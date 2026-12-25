@@ -1,0 +1,15 @@
+[Unit]
+Description=Чёрный ящик домашнего ПК: приём :8103, страница :8102, только Tailscale
+
+[Service]
+# Токен: ~/.config/blackbox.json (600), не в git.
+ExecStart=/usr/bin/python3 %h/apps/blackbox/blackbox.py
+Restart=always
+RestartSec=5
+# Обычно около 30 МБ, больше нужно на минуту, когда собирается разбор аварии.
+MemoryMax=350M
+MemorySwapMax=0
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

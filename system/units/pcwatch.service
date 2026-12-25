@@ -1,0 +1,6 @@
+[Unit]
+Description=PC watchdog
+[Service]
+Type=oneshot
+User=claude
+ExecStart=/usr/local/bin/pcwatch.py

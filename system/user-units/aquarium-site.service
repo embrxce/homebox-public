@@ -1,0 +1,13 @@
+[Unit]
+Description=Снимок аквариума для сайта
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/apps/aquarium/aquarium.py publish
+TimeoutStartSec=5min
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=120M
+MemorySwapMax=0
+NoNewPrivileges=true

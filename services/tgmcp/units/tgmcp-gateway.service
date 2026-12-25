@@ -1,0 +1,45 @@
+# OAuth and filtering in front of the Telegram MCP server: 127.0.0.1:8766 (public side), :8767 (login page).
+[Unit]
+Description=Gateway of the Telegram connector
+After=tgmcp.service
+OnFailure=notify-failure@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+[Service]
+DynamicUser=yes
+StateDirectory=tgmcp-gateway
+EnvironmentFile=/etc/tgmcp/upstream.env
+EnvironmentFile=/etc/tgmcp/gateway.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/tgmcp/venv/bin/python /opt/tgmcp/gateway.py
+Restart=on-failure
+RestartSec=10
+MemoryMax=120M
+MemorySwapMax=50M
+CPUWeight=20
+# Never opens a connection beyond this machine.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+[Install]
+WantedBy=multi-user.target

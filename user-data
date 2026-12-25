@@ -1,0 +1,53 @@
+#cloud-config
+# Ubuntu Server 24.04 fully automatic install for Lenovo IdeaPad 3, headless home server.
+# WIPES the laptop's internal disk. Fill WIFI_SSID / WIFI_PASSWORD before writing the stick.
+autoinstall:
+  version: 1
+  interactive-sections: []
+  locale: en_US.UTF-8
+  timezone: Etc/UTC   # впиши свой, например Europe/Berlin
+  keyboard: {layout: us}
+  refresh-installer: {update: false}
+  storage:
+    layout: {name: direct}
+  identity:
+    hostname: homebox
+    username: claude
+    # mkpasswd -m sha-512; never commit the filled-in file
+    password: "@@PASSWORD_HASH@@"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - "@@SSH_PUBLIC_KEY@@"
+  network:
+    version: 2
+    wifis:
+      wlp1s0:
+        match: {name: "wl*"}
+        dhcp4: true
+        optional: true
+        access-points:
+          "WIFI_SSID":
+            password: "WIFI_PASSWORD"
+  packages: [avahi-daemon, wakeonlan, htop, rsync]
+  late-commands:
+    - echo 'claude ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/claude && chmod 440 /target/etc/sudoers.d/claude
+    # lid closed = keep running
+    - sed -i 's/^#\?HandleLidSwitch=.*/HandleLidSwitch=ignore/; s/^#\?HandleLidSwitchExternalPower=.*/HandleLidSwitchExternalPower=ignore/' /target/etc/systemd/logind.conf
+    # battery: Lenovo conservation mode (stops charging at ~60%) on every boot
+    - |
+      cat > /target/etc/systemd/system/battery-conservation.service <<'EOF'
+      [Unit]
+      Description=Lenovo battery conservation mode
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'for f in /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode; do echo 1 > "$f"; done'
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+    - curtin in-target -- systemctl enable battery-conservation.service
+    # screen is broken: turn the panel off after 1 minute
+    - curtin in-target -- sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="consoleblank=60"/' /etc/default/grub
+    - curtin in-target -- update-grub
+  shutdown: reboot

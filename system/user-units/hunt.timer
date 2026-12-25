@@ -1,0 +1,10 @@
+[Unit]
+Description=Лоты каждый день в 12:30, после утренних торгов
+
+[Timer]
+OnCalendar=*-*-* 12:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

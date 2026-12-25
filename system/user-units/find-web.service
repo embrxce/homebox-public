@@ -1,0 +1,14 @@
+[Unit]
+Description=Поиск по файлам: страница на порту 8100, только Tailscale
+
+[Service]
+ExecStart=%h/apps/find/venv/bin/python %h/apps/find/find.py web
+Restart=always
+RestartSec=20
+# Страница сама занимает около 20 МБ, остальное нужно модели, пока ищут.
+MemoryMax=800M
+MemorySwapMax=0
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

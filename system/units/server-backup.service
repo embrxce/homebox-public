@@ -1,0 +1,7 @@
+[Unit]
+Description=homebox self-backup (Vaultwarden, configs) and PC mirror snapshots
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/server-backup.sh
+Nice=10
+IOSchedulingClass=idle

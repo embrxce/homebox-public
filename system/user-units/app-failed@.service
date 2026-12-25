@@ -1,0 +1,7 @@
+[Unit]
+Description=Сообщить о сбое %i
+
+[Service]
+# Приоритет 2: сообщение приходит без звука, эти программы могут подождать до утра.
+Type=oneshot
+ExecStart=/usr/local/bin/notify "homebox: сбой %i" "Подробности: journalctl --user -u %i -n 30" 2

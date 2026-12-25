@@ -1,0 +1,9 @@
+[Unit]
+Description=valcoach: искать новые повторы каждые 20 минут
+
+[Timer]
+OnCalendar=*:7/20
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

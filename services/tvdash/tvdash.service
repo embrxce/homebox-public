@@ -1,0 +1,18 @@
+[Unit]
+Description=tvdash: данные и страница дашборда для телевизора (127.0.0.1:8098)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/tvdash/tvdash.py
+DynamicUser=yes
+ProtectHome=yes
+# ping до игрового ПК: под DynamicUser file capabilities у ping не действуют.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+Restart=always
+RestartSec=5
+Nice=5
+MemoryMax=80M
+
+[Install]
+WantedBy=multi-user.target

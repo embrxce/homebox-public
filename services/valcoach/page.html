@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0A0812">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h8l4 14 4-14h8l-9 24h-6z' fill='%238B5CF6'/%3E%3C/svg%3E">
+<title>Тренер по Valorant</title>
+<style>
+@font-face{font-family:Sofia;src:url(/fonts/sofia-sans-cyrillic.woff2);font-weight:100 900;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Sofia;src:url(/fonts/sofia-sans-latin.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:SofiaX;src:url(/fonts/sofia-sans-extra-condensed-cyrillic.woff2);font-weight:100 900;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:SofiaX;src:url(/fonts/sofia-sans-extra-condensed-latin.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+/* Цвет агента задаёт скрипт: --v основной, --w второй. Остальное выводится из него, розовый и бирюзовый у всех одни: это плохо и хорошо. */
+:root{color-scheme:dark;--v:#8B5CF6;--w:#E879F9;--plus:#2DD4BF;--minus:#E879F9;
+--bg:oklch(from var(--v) .145 min(c,.022) h);--dk:oklch(from var(--v) .13 min(c,.025) h);--up:oklch(from var(--v) .19 min(c,.03) h);--line:oklch(from var(--v) .28 min(c,.04) h);--track:oklch(from var(--v) .28 min(c,.06) h);--sel:oklch(from var(--v) .29 min(c,.09) h);
+--ink:oklch(from var(--v) .93 min(c,.012) h);--mut:oklch(from var(--v) .74 min(c,.03) h);--v3:oklch(from var(--v) .84 calc(c*.55) h);--deep:oklch(from var(--v) calc(l - .09) c h);--rule:oklch(from var(--v) calc(l - .15) c h);--hi:oklch(from var(--v) calc(l + .07) c h)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 18px/1.45 Sofia,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+html{overflow-x:clip}
+h1,h2,h3,.n{font-family:SofiaX,Sofia,sans-serif;font-weight:800;margin:0;line-height:1;letter-spacing:-.005em}
+h2{font-size:42px}h3{font-size:27px;font-weight:700}p{margin:0}
+.mut{color:var(--mut)}.plus{color:var(--plus)}.minus{color:var(--minus)}
+a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--v3);outline-offset:3px}
+header{display:flex;align-items:center;gap:8px 34px;padding:18px 36px;border-bottom:1px solid var(--line)}
+header h1{font-size:30px}header h1 button{font:inherit}
+header nav{display:flex;gap:28px}header nav button{padding:8px 0;color:var(--mut);font-weight:500}header nav [aria-current]{color:var(--ink);box-shadow:0 3px var(--v)}
+#bestbtn{margin-left:auto;background:var(--v);color:var(--dk);font-weight:700;padding:11px 20px;border-radius:4px}#bestbtn:hover{background:var(--v3)}
+
+/* ---- матч ---- */
+#side{position:fixed;inset:0 auto 0 0;width:min(390px,88vw);background:var(--bg);border-right:1px solid var(--line);z-index:3;display:flex;flex-direction:column;visibility:hidden;clip-path:polygon(0 0,0 0,-30% 100%,0 100%);transition:clip-path .42s cubic-bezier(.5,0,.1,1),visibility 0s .42s}
+#side.on{visibility:visible;clip-path:polygon(0 0,130% 0,100% 100%,0 100%);transition:clip-path .42s cubic-bezier(.2,.8,.1,1)}
+#shade{position:fixed;inset:0;background:var(--dk);opacity:0;visibility:hidden;z-index:2;transition:opacity .3s,visibility 0s .3s}#shade.on{opacity:.72;visibility:visible;transition:opacity .3s}
+#side h2{padding:24px 24px 0 36px;font-size:36px;display:flex;justify-content:space-between;align-items:center}#side h2 button{font:600 17px Sofia,sans-serif;color:var(--mut)}
+#side .g:nth-child(-n+13){transform:translateX(-46px);opacity:0}#side.on .g:nth-child(-n+13){transform:none;opacity:1;transition:transform .4s cubic-bezier(.15,.9,.2,1),opacity .25s;transition-delay:calc(.08s + var(--i)*26ms)}   /* выезжают только видимые строки, иначе 485 слоёв и рывок */
+.g{content-visibility:auto;contain-intrinsic-size:auto 84px}
+#list{flex:1;min-height:0;overflow-y:auto;position:relative;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#modes{display:flex;gap:16px;padding:16px 12px 12px 36px;font-size:16px;white-space:nowrap}#modes a{text-decoration:none;color:var(--mut)}#modes [aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--v)}
+.g{display:grid;grid-template-columns:1fr auto;gap:0 12px;width:100%;padding:11px 20px 11px 36px;border-top:1px solid var(--line)}
+.g:hover{background:var(--up)}.g[aria-pressed=true]{background:var(--sel)}
+.g b{font-weight:600}.g .n{font-size:38px;grid-row:span 2;align-self:center}.g small{font-size:16px;color:var(--mut)}
+#one{padding:0 36px 90px;max-width:1240px;margin:auto}
+.step{display:flex;gap:10px;margin-left:22px}.step button{width:44px;height:44px;display:grid;place-items:center;background:var(--up)}.step button:hover{background:var(--sel)}.step button:disabled{opacity:.3;cursor:default}
+#top h2{display:flex;align-items:center}
+/* ---- стартовый экран ---- */
+#home{position:fixed;inset:0;z-index:4;background:var(--bg);overflow:hidden auto;visibility:hidden;clip-path:polygon(0 0,0 0,-40% 100%,-40% 100%);transition:clip-path .7s cubic-bezier(.7,0,.15,1),visibility 0s .7s}
+#home.on{visibility:visible;clip-path:polygon(0 0,140% 0,100% 100%,-40% 100%);transition:clip-path .7s cubic-bezier(.7,0,.15,1)}
+#home.fx,#home.fx.on{visibility:visible;transition:none;z-index:50;clip-path:var(--cut,none);pointer-events:none}#fx{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none;display:none}body>#fx~*{}
+#home .slab{position:absolute;top:0;bottom:0;right:0;width:52%;background:var(--v);clip-path:polygon(34% 0,100% 0,100% 100%,0 100%)}
+#home.go .slab{animation:slab .7s cubic-bezier(.7,0,.1,1) both}@keyframes slab{from{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%)}}
+#home .hero2{position:absolute;right:0;top:0;bottom:0;width:58%;overflow:hidden;pointer-events:none}
+#home .agent{height:128vh;top:4vh;right:50%;transform:translateX(calc(50% + 160px))}#home .agent.on{transform:translateX(calc(50% + 40px));transition:opacity .25s .35s,transform .9s cubic-bezier(.1,.9,.2,1) .35s}
+#home .txt{overflow:clip;position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:44px 0 44px 56px;width:min(47%,640px)}
+#home h1{font-size:clamp(90px,20vw,320px);line-height:.78;letter-spacing:-.03em;white-space:nowrap;margin-left:-.03em;font-variant-numeric:proportional-nums}
+#home .rk{font-size:24px;font-weight:600;margin-top:44px}#home .rk span{color:var(--mut);font-weight:400}
+#home.go h1,#home.go .rk{animation:up .7s cubic-bezier(.1,.9,.2,1) .15s both}#home.go .rk{animation-delay:.28s}@keyframes up{from{clip-path:inset(0 0 100% 0);transform:translateY(40%)}to{clip-path:inset(-20% -100% -30% -10%)}}
+#home nav button{display:grid;grid-template-columns:1fr 170px;align-items:center;width:100%;border-top:1px solid var(--line);padding:13px 0;font:700 40px/1 SofiaX,sans-serif;min-height:78px}
+#home nav button>b{font-weight:700;transition:transform .25s cubic-bezier(.1,.9,.2,1)}#home nav button:hover>b,#home nav button:focus-visible>b{transform:translateX(14px)}#home nav button:hover{color:var(--v3)}
+.tg{position:relative;height:52px;display:grid;justify-items:end;align-items:center}.tg .n{font-size:54px;font-variant-numeric:proportional-nums}.tg small{font-size:.5em;color:var(--mut);margin-left:7px}
+.tg::before,.tg::after{content:"";position:absolute;right:4px;top:4px;width:44px;height:44px;border-radius:50%;opacity:0}.tg::before{background:var(--w)}.tg::after{border:3px solid #fff}
+#home.go .tg:not(.hit)::before{opacity:1}#home.go .tg:not(.hit) .n{opacity:0}
+.tg.hit::before{animation:pop .22s ease-out both}.tg.hit::after{animation:ring .45s ease-out both}.tg.hit .n{animation:num .3s cubic-bezier(.1,1.4,.3,1) both}
+@keyframes pop{from{opacity:1}to{opacity:0;transform:scale(1.7)}}@keyframes ring{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(2.3)}}@keyframes num{from{transform:scale(1.7);opacity:0}}
+#xh{position:fixed;left:0;top:0;width:0;height:0;z-index:55;pointer-events:none;opacity:0}#xh.on{opacity:1}
+/* Прицел Leo (Fnatic), код 0;P;h;0;0l;3;0o;0;0a;1;0f;0;1b;0: белый, без обводки и точки, линии 3-2-0, при стрельбе не расходится. Здесь вдвое крупнее, чем в игре. */
+#xh i{position:absolute;background:#fff}#xh i:nth-child(-n+2){width:4px;height:8px;left:-2px}#xh i:nth-child(n+3){height:4px;width:8px;top:-2px}#xh i:nth-child(1){top:-8px}#xh i:nth-child(2){top:0}#xh i:nth-child(3){left:-8px}#xh i:nth-child(4){left:0}
+@media(hover:hover) and (pointer:fine){#home.aim,#home.aim button{cursor:none}}
+#top{position:relative;height:250px;padding:30px 0 0;overflow:hidden}
+#top>div{position:relative}
+#top h2{font-size:36px}#top .res{font-size:20px;margin-top:6px}
+#pts,.now .n,#best .huge{font-variant-numeric:proportional-nums}
+.pt{display:flex;align-items:flex-end;gap:16px;margin-top:22px}#pts{font-size:132px;line-height:.8;letter-spacing:-.02em;margin-left:-3px}.pt b{font-weight:600;font-size:22px;line-height:1.25}.pt small{display:block;font-size:17px;font-weight:400;color:var(--mut)}
+.agent{position:absolute;right:0;top:4px;height:430px;opacity:0;transform:translateX(50px);pointer-events:none}
+.agent.on{opacity:1;transform:none;transition:opacity .3s,transform .55s cubic-bezier(.15,.9,.2,1)}
+/* главное: один сплошной блок на весь экран, больше ничего так не кричит */
+.now{position:relative;background:var(--v);color:var(--dk);padding:24px 30px 26px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 34px;align-items:center}
+.now .n{font-size:124px;line-height:.84;letter-spacing:-.02em;white-space:nowrap}.now h3{font-size:40px;font-weight:800}.now p{font-size:20px;line-height:1.35;margin-top:6px;max-width:52ch}
+.now em{font-style:normal;font-weight:700}
+.st{display:grid;grid-template-columns:repeat(4,1fr);gap:0 32px;margin-top:20px}
+.st div{padding:18px 0 20px;border-bottom:1px solid var(--line);min-width:0}.st span{color:var(--mut);font-size:17px}.st .n{font-size:58px;margin:4px 0 8px}.st .n small{font-size:30px;color:var(--mut);font-weight:700;margin-left:6px}
+.st u{display:block;height:6px;background:var(--track);text-decoration:none}.st u i{display:block;height:100%;background:var(--mut);transform-origin:left;animation:gx .5s cubic-bezier(.2,.9,.2,1) both}.st .up i{background:var(--plus)}.st .dn i{background:var(--minus)}
+.st p{font-size:16px;margin-top:7px}.st .up p{color:var(--plus)}.st .dn p{color:var(--minus)}
+@keyframes gx{from{transform:scaleX(0)}}
+.rounds{display:flex;gap:3px;margin:18px 0 0}
+.rounds div{flex:1;min-width:0;height:60px;display:grid;place-items:center;background:var(--up);font:700 25px/1 SofiaX,sans-serif;color:var(--mut);border-top:5px solid var(--minus)}
+.rounds div.w{border-color:var(--plus);background:#12272b}.rounds div.k{color:var(--ink)}.rounds .half{margin-left:12px}
+.sect{margin-top:56px}
+.lg{display:flex;align-items:center;font-size:16px;color:var(--mut);margin-top:12px}.lg i{width:14px;height:14px;background:var(--minus);margin:0 8px 0 22px}.lg i:first-child{margin-left:0}.lg i.w{background:var(--plus)}.lg b{color:var(--ink);margin-right:8px}
+.tb{font-size:17px}.tb td,.tb th{padding:9px 0 9px 12px;white-space:nowrap}.tb td:first-child{white-space:normal;overflow-wrap:anywhere}.tb td small{color:var(--mut);font-size:15px;margin-left:8px;white-space:nowrap}.tb .t th{padding-top:20px;color:var(--ink);font-weight:600;text-align:left}
+.tb .me td{background:var(--sel);font-weight:600}.tb .me td:first-child{box-shadow:-10px 0 var(--sel)}.tb .me td:last-child{box-shadow:10px 0 var(--sel)}.tb td.n{font-size:26px;font-weight:700}
+
+/* ---- форма ---- */
+#form,#train,#flick{padding:36px 36px 100px;max-width:1240px;margin:auto}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:64px}.duo>*{min-width:0}
+.act{background:var(--v);color:var(--dk);font-weight:700;padding:11px 20px;border-radius:4px}.act:hover{background:var(--v3)}
+.plan{list-style:none;margin:18px 0 0;padding:0}.plan li{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:4px 24px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}.plan .n{font-size:52px;font-variant-numeric:tabular-nums}.plan b{font-size:21px;font-weight:700}.plan p{color:var(--mut)}.plan .to{text-align:right}.plan small{display:block;font-size:16px;color:var(--mut)}
+.plan .done{opacity:.4}.plan .cur{background:var(--v);color:var(--dk);margin:0 -18px;padding:22px 18px}.plan .cur p,.plan .cur small{color:var(--dk)}.plan .cur .n{font-size:76px}.plan .cur{grid-template-columns:170px minmax(0,1fr) auto}
+.lists{margin-top:14px}.lists div{display:grid;grid-template-columns:1.1fr 1.2fr 1.5fr auto;gap:6px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.lists code{font:600 17px Sofia,sans-serif;overflow-wrap:anywhere}
+.goal{font-size:20px;padding:18px 0;border-bottom:1px solid var(--line)}.goal b:first-child{margin-right:10px}
+.ph>*{min-width:0}.ph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{padding:9px 14px;background:var(--up);font-size:16px;font-weight:500}.tabs button:not([aria-pressed=true]):hover{background:var(--sel)}.tabs [aria-pressed=true]{background:var(--v);color:var(--dk);font-weight:700}
+.dt{display:flex;align-items:center;gap:14px 30px;flex-wrap:wrap;margin:24px 0 30px}.dt .n{font-size:88px;font-variant-numeric:proportional-nums;display:flex;align-items:center;gap:18px;white-space:nowrap}.dt b{font-size:22px;font-weight:700}
+.gr{display:grid;grid-template-columns:46px 1fr;gap:0 14px}.gr .y{position:relative;font-size:16px;color:var(--mut)}.gr .y span{position:absolute;right:0;transform:translateY(-50%)}
+.gr .p{position:relative;height:270px;cursor:pointer;touch-action:pan-y;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 100%/100% 1px no-repeat}
+.gr svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1}.gr .ln{stroke:var(--v);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.gr .p i{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--mut);opacity:.6}.gr .p i.w{background:var(--plus)}.gr .p i.l{background:var(--minus)}.gr .p u{position:absolute;bottom:-9px;width:3px;height:14px;margin-left:-1.5px;background:var(--ink)}.gr .p s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.dts{display:flex;justify-content:space-between;gap:12px;margin:14px 0 0 60px;font-size:16px;color:var(--mut)}#pt{color:var(--ink);font-weight:600}.lg i.ln{background:var(--v);height:5px;width:22px}.lg i.t{background:var(--ink);width:3px}
+.split{display:flex;height:76px;margin:22px 0 10px;gap:4px;color:var(--dk)}.split div{display:flex;align-items:center;padding:0 18px;font:800 46px/1 SofiaX,sans-serif;background:var(--plus)}.split div+div{background:var(--minus);justify-content:flex-end}
+table{width:100%;border-collapse:collapse;margin-top:14px}th{font-weight:400;color:var(--mut);font-size:16px}td,th{text-align:right;padding:9px 0 9px 14px;border-top:1px solid var(--line)}tr:first-child th{border:0}td:first-child,th:first-child{text-align:left;padding-left:0}
+details{margin-top:72px;border-top:1px solid var(--line);padding-top:20px}summary{cursor:pointer;font:700 30px/1.2 SofiaX,sans-serif}details .duo{margin-top:34px}
+
+/* ---- флики: карта попаданий вокруг цели ---- */
+.map{position:relative;margin-top:22px;background:var(--up);overflow:hidden}.map svg{display:block;width:100%;height:auto}.map circle{fill:var(--mut)}.map .over{fill:var(--minus)}.map .ok{fill:var(--plus)}.map .under{fill:var(--v3)}
+.map .man path{fill:var(--line)}.map .man .hd{fill:none;stroke:var(--ink);stroke-width:1.2}.map .sc{stroke:var(--mut);stroke-width:3}#flick .src{margin-bottom:18px}
+.map .aimat{fill:none;stroke:var(--ink);stroke-width:3}.map line{stroke:var(--line);stroke-width:2}.map text{fill:var(--mut);font:500 19px Sofia,sans-serif}
+.map .d{animation:land .32s cubic-bezier(.1,.9,.2,1) both;animation-delay:calc(var(--i)*9ms)}@keyframes land{from{transform:translateX(-420px);opacity:0}}
+.map .d:not(.ok,.over,.under){opacity:.45}.lg i.etc{opacity:.6;background:var(--mut)}.lg:has(.etc){flex-wrap:wrap;row-gap:6px}.lg i.under{background:var(--v3)}.lg i.over{background:var(--minus)}.lg i.ok{background:var(--plus)}
+.adv{max-width:68ch;margin-top:14px;font-size:20px;white-space:pre-line}
+
+/* ---- лучшая игра: афиша ---- */
+#best{background:var(--v);color:var(--dk);min-height:100vh;position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;z-index:5;clip-path:circle(0 at var(--x,90%) var(--y,40px));visibility:hidden;transition:clip-path .65s cubic-bezier(.6,0,.2,1),visibility 0s .65s}
+#best.on{clip-path:circle(150% at var(--x,90%) var(--y,40px));visibility:visible;transition:clip-path .65s cubic-bezier(.6,0,.2,1)}
+#best .in{position:relative;max-width:1240px;margin:auto;padding:28px 36px 80px}
+#best .hero{position:relative;overflow:hidden;margin:-28px -36px 0;padding:28px 36px 12px}#best .hero>:not(.agent){position:relative}#best .close{position:absolute;right:36px;top:26px;font-weight:700;background:var(--dk);color:var(--ink);padding:11px 20px;border-radius:4px;z-index:2}
+#best h2{font-size:52px;max-width:60%}#best .huge{font-size:clamp(190px,35vw,470px);line-height:.78;letter-spacing:-.035em;margin:34px 0 26px -12px}
+#best .huge.k{font-size:clamp(150px,29vw,390px)}#best .agent{height:820px;top:24px;right:-20px;transform:translateX(120px)}#best.on .agent.on{transform:none;transition-duration:.4s,.9s;transition-delay:.3s}
+#best .st{gap:0 40px;margin-top:0}#best .st div{border-color:var(--rule)}#best .st span,#best .st .n small,#best .st p{color:var(--dk)}#best .st .n{font-size:76px}#best .st u{background:var(--deep)}#best .st u i{background:var(--dk)}
+#best .rounds div{background:var(--deep);color:var(--dk);border-color:var(--dk)}#best .rounds div.w{background:var(--dk);color:var(--ink)}
+#best .top button{display:flex;justify-content:space-between;gap:16px;width:100%;padding:9px 0;border-top:1px solid var(--rule);align-items:baseline}#best .top .n{font-size:32px}#best .top button:hover{background:var(--hi)}
+#best .lg,#best .lg b{color:var(--dk)}#best .lg i{background:var(--deep)}#best .lg i.w{background:var(--dk)}#best .lk{font-weight:700;text-decoration:underline;text-underline-offset:5px;margin-top:22px}#best :focus-visible{outline-color:var(--dk)}
+.empty{padding:120px 36px;max-width:60ch}
+[hidden]{display:none!important}
+@media(max-width:900px){body{font-size:17px}header{flex-wrap:wrap;padding:14px 18px}header{gap:8px 12px}header h1{font-size:25px;white-space:nowrap}header nav{gap:4px 20px;order:3;width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.map svg{width:170%;margin-left:-35%}.map text{display:none}#bestbtn{padding:9px 14px}
+#side h2{padding:18px 18px 0}#modes{padding:14px 18px 12px}.g{padding:11px 18px}.step{margin-left:14px}
+#home .txt{width:auto;padding:22px 18px 18px;gap:0}#home .slab{width:100%;height:56%;bottom:auto;clip-path:polygon(62% 0,100% 0,100% 72%,52% 84%)}@keyframes slab{from{clip-path:polygon(100% 0,100% 0,100% 72%,100% 72%)}}
+#home .hero2{width:100%;height:56%;bottom:auto;-webkit-mask-image:linear-gradient(#000 66%,transparent 98%);mask-image:linear-gradient(#000 66%,transparent 98%)}#home .agent{height:74vh;top:9vh;right:26%}
+#home .hd{margin-top:26vh}#home h1{font-size:min(30vw,150px)}#home .rk{font-size:19px;margin:26px 0 18px}#home nav button{font-size:31px;min-height:62px;padding:7px 0}.tg .n{font-size:42px}
+#one{padding:0 18px 70px}#top{height:214px;padding-top:22px}#pts{font-size:104px}#top h2{font-size:31px}#top .res{font-size:17px}.pt{gap:12px;margin-top:20px}.pt b{font-size:19px;max-width:9em}.pt small{font-size:15px}.agent{height:310px;right:-142px;top:80px}
+.now{margin:0 -18px;padding:20px 18px 22px;grid-template-columns:1fr;gap:12px}.now .n{font-size:104px}.now h3{font-size:33px}.now p{font-size:18px}
+.st,#best .st{grid-template-columns:1fr 1fr;gap:0 24px}.st .n{font-size:50px}.st .n small{font-size:23px;margin-left:5px}#best .st .n{font-size:58px}
+.rounds{flex-wrap:wrap}.rounds div{flex:0 0 calc(8.333% - 3px);height:46px;font-size:21px}.rounds .half{margin-left:0}
+.tb .x{display:none}.tb td small{display:block;margin:0}
+.plan li,.plan .cur{grid-template-columns:82px minmax(0,1fr) auto;gap:4px 14px}.plan .n{font-size:38px}.plan .cur .n{font-size:44px}.tabs{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:0 18px;flex:0 0 calc(100% + 36px);scrollbar-width:none}.tabs button{white-space:nowrap;flex:none}.lists div{grid-template-columns:1fr}.lists .act{justify-self:start;margin-top:4px}h2{font-size:34px}#form,#train,#flick{padding:26px 18px 70px}.duo{grid-template-columns:minmax(0,1fr);gap:52px}
+#best .in{padding:20px 18px 60px}#best .hero{margin:-20px -18px 0;padding:20px 18px 6px}#best .close{right:18px;top:18px}#best h2{font-size:38px;max-width:62%}#best .agent{height:380px;right:-122px;top:104px}.chart .p{gap:2px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<body>
+<div id="app"></div>
+<script src="/fx.js"></script>
+<script>
+const D = /*DATA*/null;
+const $ = (s, r = document) => r.querySelector(s), app = $('#app'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+const pc = x => x == null ? '—' : Math.round(x) + '%', sign = x => x > 0 ? '+' + x : x < 0 ? '−' + -x : '0';
+const word = (n, a, b, c) => n % 10 == 1 && n % 100 != 11 ? a : n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? b : c;
+const num = (n, a, b, c) => n + ' ' + word(n, a, b, c), games = n => num(n, 'игра', 'игры', 'игр'), of = n => 'из ' + n + ' ' + word(n, 'игры', 'игр', 'игр');
+const acc = n => num(n, 'игру', 'игры', 'игр'), LG = '<p class="lg"><b>2</b>твои убийства<i class="w"></i>выигран<i class="l"></i>проигран</p>';
+const RES = {win: 'Победа', loss: 'Поражение', draw: 'Ничья'}, col = r => r == 'win' ? 'plus' : r == 'loss' ? 'minus' : '';
+const NAME = {S: 'Топ', A: 'Сильно', B: 'Норма', C: 'Слабо', D: 'Провал'};
+const avg = k => D.ref && D.ref.avg ? D.ref.avg[k] : null, rnd = n => num(n, 'раунд', 'раунда', 'раундов');
+const one = x => x == null ? '—' : x.toFixed(1), cls = p => p == null ? '' : p >= 60 ? 'up' : p < 40 ? 'dn' : '';
+// Главное в матче: часть оценки с самым большим минусом, а без минусов с самым большим плюсом
+const MAIN = {
+  hs: m => [pc(m.hs), 'Хедшоты', `Обычно у игроков ${pc(avg('hs'))}.`, 'Держи прицел на уровне головы ещё до выхода из-за угла.'],
+  tap: m => [pc(m.tap), 'Ваншоты в голову', `Обычно у игроков ${pc(avg('tap'))}.`, 'Остановись, один или два патрона, шаг в сторону. Не зажимай.'],
+  fc: (m, bad) => bad ? [m.fd, 'Первые смерти', `Ты умер первым в ${m.fd} из ${rnd(m.n).replace('раунда', 'раундов')}. Обычно ${Math.round(avg('fd') * m.n)}.`, 'Не открывай раунд один: жди флешку, инфу или напарника.'] : [m.fk, 'Первые убийства', `Ты открыл ${rnd(m.fk)} из ${m.n}. Обычно ${Math.round(avg('fk') * m.n)}.`, ''],
+  kills: m => [(m.k / Math.max(1, m.d)).toFixed(1), 'K/D', `${num(m.k, 'убийство', 'убийства', 'убийств')}, ${num(m.d, 'смерть', 'смерти', 'смертей')}.`, 'После убийства меняй позицию, не стой под вторым.'],
+  clutch: (m, bad) => [m.clutch.filter(x => x[1] != bad).length, bad ? 'Проигранные клатчи' : 'Выигранные клатчи', m.clutch.filter(x => x[1] != bad).map(x => '1 на ' + x[0]).join(', ') + '.', 'Играй от времени и бери врагов по одному.'],
+  kast: m => [pc(m.kast), 'KAST', `Обычно у игроков ${pc(avg('kast'))}.`, 'Держись рядом с напарником, чтобы тебя разменяли.'],
+};
+const LINE = {tap: ['Ваншоты', m => m.k < 5 ? null : m.tap, '%', 1], hk: ['Убийства в голову', m => m.k < 5 ? null : m.hk, '%', 1], hs: ['HS%', m => m.hs, '%', 1], score: ['Оценка', m => m.score.total, '', 1], kd: ['K/D', m => m.k / Math.max(1, m.d), '', 1], fd: ['Первые смерти', m => m.fd, '', -1]};
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length, spread = a => { const m = mean(a); return a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1); };
+function mainOf(m) {
+  const w = Object.entries(m.score.why).filter(([k]) => MAIN[k] && !(k == 'clutch' && !m.clutch.length) && !(k == 'fc' && !(m.fk + m.fd))).sort((a, b) => a[1] - b[1]);
+  if (!w.length) return null; if (m.score.cap) return {bad: true, v: [(m.k / Math.max(1, m.d)).toFixed(1), 'K/D', `${num(m.k, 'убийство', 'убийства', 'убийств')}, ${num(m.d, 'смерть', 'смерти', 'смертей')}. С таким счётом оценка не выше 400.`, 'После убийства меняй позицию, не стой под вторым.']}; const p = m.place, side = {hs: p.hs, tap: p.tap, kast: p.kast, kills: p.kd}, worse = k => k == 'fc' ? p.fd < 45 : k == 'clutch' ? m.clutch.filter(x => !x[1] && x[0] == 1).length > 1 : side[k] < 45, better = k => k == 'fc' ? p.fk > 55 : k == 'clutch' ? m.clutch.some(x => x[1]) : side[k] > 55;
+  const down = w.find(([k, x]) => x < -10 && worse(k)), up = w.findLast(([k, x]) => x > 0 && better(k)), pick = 'SA'.includes(m.score.grade) ? up || down : down || up; if (!pick) return null; const bad = pick == down, [k] = pick; return {bad, v: MAIN[k](m, bad)};
+}
+const nowBlock = (bad, [v, t, fact, tip]) => `<div class="now"><div class="n">${v}</div><div><h3>${t}</h3><p><em>${bad ? 'Слабое место.' : 'Сильная сторона.'}</em> ${fact}${bad && tip ? ` <em>${tip}</em>` : ''}</p></div></div>`;
+const tile = (t, v, p, sub = '') => `<div class="${cls(p)}"><span>${t}</span><p class="n" style="color:inherit">${v}${sub ? `<small>${sub}</small>` : ''}</p>${p == null ? '' : `<u><i style="width:${p}%"></i></u><p>лучше ${p}% игроков</p>`}</div>`;
+const tiles = m => { const p = m.place || {}, c = m.clutch || []; return tile('HS%', pc(m.hs), p.hs) + tile('Убийства в голову', pc(m.hk), p.hk) + tile('Ваншоты в голову', m.tap == null ? '—' : pc(m.tap), p.tap) + tile('Первые убийства', m.fk, p.fk) + tile('Первые смерти', m.fd, p.fd)
+  + tile('K/D', (m.k / Math.max(1, m.d)).toFixed(2), p.kd, `${m.k}/${m.d}/${m.a}`) + tile('KAST', pc(m.kast), p.kast) + tile('Клатчи', c.length ? `${c.filter(x => x[1]).length} из ${c.length}` : '0', null); };
+// Цвета агентов: [основной, второй]. Незнакомый агент остаётся фиолетовым.
+const THEME = {
+  Astra: ['#A06BFF', '#F2C14E'], Breach: ['#F0803C', '#F2C879'], Brimstone: ['#F2823A', '#F5B94A'], Chamber: ['#D9B25F', '#5FA8DC'], Clove: ['#E58BEB', '#8E8BFF'],
+  Cypher: ['#8FB4EE', '#E9E2D0'], Deadlock: ['#8FA6F5', '#E8C98A'], Fade: ['#7FA6DE', '#E2675F'], Gekko: ['#B5E34B', '#F28AD0'], Harbor: ['#36BFB0', '#E3BC62'],
+  Hush: ['#F47AC7', '#A98BFF'], Iso: ['#8F7BFF', '#5FD0F5'], Jett: ['#7FD6EE', '#DDEBF5'], "KAY/O": ['#7C93FF', '#6FE0F0'], Killjoy: ['#F5D92F', '#A78BFA'],
+  Miks: ['#68D3AD', '#B79BFF'], Neon: ['#4FA8FF', '#F5E04A'], Omen: ['#7F8CF0', '#4FD0DC'], Phoenix: ['#FF8A3D', '#FFD98A'], Raze: ['#FF7A3C', '#5FC2B8'],
+  Reyna: ['#D768CC', '#A77BFF'], Sage: ['#2FD0B6', '#D5F5EC'], Skye: ['#63CE8B', '#F0A050'], Sova: ['#5C96EE', '#F2CC74'], Tejo: ['#E8A75A', '#F3E6C8'],
+  Veto: ['#3CC4D4', '#E58A7A'], Viper: ['#37C968', '#C6F04A'], Vyse: ['#9C78FF', '#CFC6F5'], Waylay: ['#A97CFA', '#F2CF6B'], Yoru: ['#5F82FF', '#F07A3E'],
+};
+// ?agent=Clove: посмотреть тему и переход другого агента
+const want = new URLSearchParams(location.search).get('agent'), A = want && THEME[want] ? {agent: want, agent_id: (D.matches.concat(D.older || []).find(m => m.agent == want) || {}).agent_id || D.agent_ids?.[want]} : D.last || {}, css = document.documentElement.style;
+if (THEME[A.agent]) { css.setProperty('--v', THEME[A.agent][0]); css.setProperty('--w', THEME[A.agent][1]); $('link[rel=icon]').href = $('link[rel=icon]').href.replace('%238B5CF6', encodeURIComponent(THEME[A.agent][0])); }
+const M = D.matches, L = M.filter(m => m.score).concat(D.older || []), B = D.best;
+const pic = m => /^[0-9a-f-]{36}$/.test(m.agent_id || '') ? `/art/agents/${m.agent_id}/fullportrait.png` : '';
+const portrait = (el, m) => { const u = pic(m); el.classList.remove('on'); if (!u) return; el.onload = () => requestAnimationFrame(() => el.classList.add('on')); el.src = ''; el.src = u; };
+const roundsOf = m => m.rounds.map((r, i) => `<div class="${r.win ? 'w' : ''} ${r.k ? 'k' : ''} ${i == 12 ? 'half' : ''}" title="Раунд ${i + 1}: ${r.win ? 'выигран' : 'проигран'}, убийств ${r.k}">${r.k || ''}</div>`).join('');
+
+const P = D.player || {}, away = m => m.reduce((a, x) => a + x.score.total, 0) / m.length;
+app.innerHTML = `<header><h1>${L.length ? '<button id="tohome" aria-label="На стартовый экран">Тренер по Valorant</button>' : 'Тренер по Valorant'}</h1>${L.length ? `<nav><button id="hist" aria-expanded="false">История</button><button data-v="match">Матч</button><button data-v="form">Моя форма</button><button data-v="flick">Флики</button><button data-v="train">Тренировка</button></nav>` : ''}${B ? '<button id="bestbtn">Моя лучшая игра</button>' : ''}</header>
+<div id="match"></div><div id="form" hidden></div><div id="flick" hidden></div><div id="train" hidden></div><div id="home"></div><div id="best" role="dialog" aria-label="Моя лучшая игра"></div><div id="xh"><i></i><i></i><i></i><i></i></div>`;
+
+
+
+let raf = 0, was = 0;
+function count(el, to) {
+  cancelAnimationFrame(raf); if (calm) { el.textContent = to; return; }
+  const a = was, t0 = performance.now(); was = to;
+  const f = t => { const k = Math.min(1, (t - t0) / 600); el.textContent = Math.round(a + (to - a) * (1 - (1 - k) ** 4)); if (k < 1) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f);
+}
+
+function matchView() {
+  $('#match').innerHTML = `<div id="shade"></div><aside id="side" aria-label="История"><h2>История<button>Закрыть</button></h2><div id="modes">${D.queues.map(([q, t]) => `<a href="?q=${q}#/history" ${q == D.queue ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div><div id="list">
+  ${L.map((m, i) => `<button class="g" data-i="${i}" style="--i:${i}" aria-pressed="false"><b>${esc(m.map)}, ${esc(m.agent)}</b><span class="n">${m.score.total}</span><small><span class="${col(m.result)}">${RES[m.result]} ${m.won}:${m.lost}</span>, ${m.day}</small></button>`).join('')}</div></aside><div id="one"></div>`;
+  $('#list').onclick = ev => { const b = ev.target.closest('.g'); if (b) { show(L[b.dataset.i]); drawer(false); scrollTo(0, 0); } };
+  $('#hist').onclick = () => { if (back != 'match') view('match'); drawer(!$('#side').classList.contains('on')); }; $('#shade').onclick = $('#side h2 button').onclick = () => drawer(false);
+  $('#one').onclick = ev => { const b = ev.target.closest('[data-s]'); if (b) { const s = b.dataset.s; show(L[L.indexOf(cur) + +s]); $(`#one [data-s="${s}"]`).focus({preventScroll: true}); } };
+  addEventListener('keydown', ev => { if ($('#match').hidden || $('#best').classList.contains('on') || $('#home').classList.contains('on') || ev.ctrlKey || ev.metaKey || ev.altKey) return; const d = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[ev.key], n = L.indexOf(cur) + d; if (d && L[n]) { ev.preventDefault(); show(L[n]); if ($('#side').classList.contains('on')) $(`.g[data-i="${n}"]`).focus({preventScroll: true}); } });
+  addEventListener('keydown', ev => { if (ev.key == 'Escape') drawer(false); });
+}
+function drawer(on) {
+  const d = $('#side'); if (d.classList.contains('on') == on) return;
+  d.classList.toggle('on', on); $('#shade').classList.toggle('on', on); $('#hist').setAttribute('aria-expanded', on); $('#one').inert = on;
+  if (on) $('#side [aria-pressed=true]')?.focus({preventScroll: true}); else $('#hist').focus({preventScroll: true});
+}
+
+// Прогресс: точка это игра, линия среднее за 10 игр. Сверху последние 20 против 20 до них.
+// Общий рисунок: точки, скользящее среднее, сравнение конца с тем, что было до него
+function plot(el, head, pts, o) {
+  const v = pts.map(p => p.v), {fmt, up = 1, unit, step, win} = o, n = Math.min(o.n, v.length >> 1), now = v.slice(-n), was = o.start ? v.slice(0, n) : v.slice(-2 * n, -n), d = mean(now) - mean(was), sure = Math.abs(d) > 1.6 * Math.sqrt(spread(now) / n + spread(was) / n) && Math.abs(d) > 1e-9, good = d * up > 0;
+  const W = 1000, H = 260, sorted = [...v].sort((a, b) => a - b), lo = Math.floor(sorted[Math.floor(v.length * .02)] / step) * step, hi = Math.max(lo + step, Math.ceil(sorted[Math.floor((v.length - 1) * .98)] / step) * step), X = i => i / (v.length - 1) * W, Y = x => H - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo) * H;
+  const roll = v.map((_, i) => mean(v.slice(Math.max(0, i - win + 1), i + 1))).map((y, i) => [X(i), Y(y)]).slice(win >> 1), days = new Set(o.marks || []), mark = pts.map((p, i) => days.has(p.day) && pts[i - 1]?.day != p.day);
+  el.innerHTML = `${head}<div class="dt"><div class="n ${sure ? good ? 'plus' : 'minus' : ''}">${fmt(mean(was))}<svg width="54" height="34" viewBox="0 0 54 34" fill="none" stroke="currentColor" stroke-width="6"><path d="M2 17h46M33 3l15 14-15 14"/></svg>${fmt(mean(now))}</div><p><b>${sure ? good ? 'Стал лучше' : 'Стал хуже' : 'Пока без перемен'}</b><br>${o.start ? `Первые ${n} ${unit} и последние ${n}` : `Последние ${n} ${unit} против ${n} до них`}${sure ? '' : ', разница меньше обычных скачков'}.</p></div>
+  <div class="gr"><div class="y"><span style="top:0">${fmt(hi)}</span><span style="top:50%">${fmt((lo + hi) / 2)}</span><span style="top:100%">${fmt(lo)}</span></div>
+  <div class="p"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Было ${fmt(mean(was))}, стало ${fmt(mean(now))}"><path class="ln" d="M${roll.map(p => p.map(x => x.toFixed(1)).join(' ')).join('L')}" fill="none" vector-effect="non-scaling-stroke"/></svg>${pts.map((p, i) => `<i class="${p.cls || ''}" style="left:${X(i) / W * 100}%;top:${Y(v[i]) / H * 100}%"></i>${mark[i] ? `<u style="left:${X(i) / W * 100}%"></u>` : ''}`).join('')}<s hidden></s></div></div>
+  <div class="dts"><span>${pts[0].day}</span><span class="pt"></span><span>${pts.at(-1).day}</span></div><p class="lg">${o.legend}<i class="ln"></i>среднее за ${win}${mark.some(Boolean) ? '<i class="t"></i>тренировка' : ''}</p>`;
+  const p = $('.p', el), s = $('s', p), near = ev => { const r = p.getBoundingClientRect(); return Math.max(0, Math.min(v.length - 1, Math.round((ev.clientX - r.left) / r.width * (v.length - 1)))); };
+  p.onpointermove = p.onpointerdown = ev => { const i = near(ev); s.hidden = false; s.style.left = X(i) / W * 100 + '%'; $('.pt', el).textContent = `${pts[i].name}: ${fmt(v[i])}`; };
+  p.onpointerleave = () => { s.hidden = true; $('.pt', el).textContent = ''; }; if (o.open) p.onclick = ev => o.open(pts[near(ev)]);
+}
+const tabsOf = (items, key, draw, el) => { el.onclick = ev => { const b = ev.target.closest('.tabs button'); if (b) { const x = b.parentNode.scrollLeft; draw(b.dataset.k); const n = $(`[data-k="${CSS.escape(b.dataset.k)}"]`, el), row = n.parentNode; row.scrollLeft = x; n.focus({preventScroll: true}); const r = row.getBoundingClientRect(), t = n.getBoundingClientRect(); row.scrollLeft += Math.max(0, t.right + 18 - r.right) - Math.max(0, r.left + 18 - t.left); } }; return `<div class="tabs">${items.map(([k, t]) => `<button data-k="${esc(k)}" aria-pressed="${k == key}">${esc(t)}</button>`).join('')}</div>`; };
+function progress(key) {
+  const [, get, unit, up] = LINE[key], all = L.filter(m => get(m) != null).slice(0, 100).reverse(), el = $('#prog'), head = `<div class="ph"><h2>Прогресс</h2>${tabsOf(Object.entries(LINE).map(([k, x]) => [k, x[0]]), key, progress, el)}</div>`;
+  if (all.length < 12) { el.innerHTML = head + '<p style="margin-top:20px">Нужно хотя бы 12 игр.</p>'; return; }
+  plot(el, head, all.map(m => ({v: get(m), day: m.day, name: m.map + ', ' + m.agent, cls: {win: 'w', loss: 'l'}[m.result], m})), {fmt: x => (key == 'kd' ? x.toFixed(2) : key == 'fd' ? x.toFixed(1) : Math.round(x)) + unit, up, unit: 'игр', n: 20, win: 10, step: {score: 200, kd: .5, fd: 2}[key] || 20, marks: D.aim.days, legend: '<i class="w"></i>победа<i class="l"></i>поражение', open: p => { show(p.m); view('match'); }});
+}
+
+// ---- флики: где кончается рывок и куда уходит первый патрон. Слева недолёт, справа перелёт, цель в центре
+const deg = x => String(Math.abs(x).toFixed(1)).replace('.', ',') + '°';
+// пули из повторов: голова в центре, каждая точка на своём месте в сантиметрах
+function duelView(adv, pick) {
+  const f = D.duels, el = $('#flick'), s = f.sum, [code, head, what, todo] = f.problem, big = {over: s.over, under: s.under, run: s.run, ok: s.ok}[code], cl = (v, good, bad) => v >= good ? 'up' : v < bad ? 'dn' : '';
+  const row = ([k, x]) => x ? `<tr><td>${k[0].toUpperCase() + k.slice(1)}</td><td class="n">${x.under}%</td><td class="n">${x.over}%</td><td class="n">${x.head}%</td></tr>` : '';
+  el.innerHTML = `${pick}<div class="now"><div class="n">${big == null ? '±' : big + '%'}</div><div><h3>${esc(head)}</h3><p>${esc(what)} <em>${esc(todo)}</em></p></div></div>
+  <div class="st">${[['Первый патрон в голову', s.head, cl(s.head, 35, 20)], ['Первый патрон попал', s.hit, cl(s.hit, 55, 35)], ['Флик сразу в голову', s.ok, cl(s.ok, 40, 20)], ['Выстрел на бегу', s.run, cl(-s.run, -10, -25)]].map(([n, v, c]) => `<div class="${c}"><span>${n}</span><h3 class="n">${v ?? 0}<small>%</small></h3><u><i style="width:${Math.max(2, v ?? 0)}%"></i></u></div>`).join('')}</div>
+  <div class="sect" id="fmap"></div>
+  <div class="sect" id="fline"></div>${adv}
+  <div class="sect"><h2>Где ошибаешься чаще</h2><table class="tb"><tr><th></th><th>Недолёт</th><th>Перелёт</th><th>Первый в голову</th></tr>${[...Object.entries(s.far), ...Object.entries(s.sizes), ['стоя', s.still], ['на бегу', s.moving]].map(row).join('')}</table></div>`;
+  const map = key => {
+    const W = 1000, H = 560, k = 4.6, cx = W / 2, cy = 215, box = $('#fmap'), pts = f[key].filter(p => Math.abs(p[0]) * k < cx - 8 && p[1] * k < cy - 8 && -p[1] * k < H - cy - 8), out = f[key].length - pts.length;
+    const mid = 'M-17 -4C-17 -20 -9 -27 0 -27S17 -20 17 -4C17 9 9 22 0 22S-17 9 -17 -4Z', body = 'M-9 20V30C-13 37 -46 38 -52 52C-58 66 -58 90 -58 130H58C58 90 58 66 52 52C46 38 13 37 9 30V20Z';
+    box.innerHTML = `<div class="ph"><h2>Куда летят пули</h2>${tabsOf([['first', 'Первый патрон'], ['all', 'Все патроны']], key, map, box)}</div>
+    <div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Пули вокруг головы врага"><g class="man" transform="translate(${cx} ${cy}) scale(${k * .62})"><path d="${body}"/><path class="hd" d="${mid}"/></g>${pts.map((p, i) => `<circle class="d ${p[3] == 'head' ? 'ok' : p[2] == 'over' ? 'over' : p[2] == 'under' ? 'under' : ''}" style="--i:${key == 'first' ? i : i / 4}" r="${key == 'first' ? 7 : 5}" opacity=".85" cx="${(cx + p[0] * k).toFixed(1)}" cy="${(cy - p[1] * k).toFixed(1)}"/>`).join('')}<path class="sc" d="M28 ${H - 26}h${50 * k}"/><text x="28" y="${H - 40}">полметра</text>${out ? `<text x="${W - 22}" y="${H - 22}" text-anchor="end">дальше от головы: ${out}</text>` : ''}</svg></div>
+    ${key == 'first' ? '<p class="lg"><i class="ok"></i>попал в голову<i class="under"></i>недолёт<i class="over"></i>перелёт<i class="etc"></i>в сторону или без флика</p>' : ''}`;
+  };
+  map('first');
+  const LN = {under: ['Недолёты', -1], over: ['Перелёты', -1], ok: ['Сразу в голову', 1], run: ['На бегу', -1]}, line = key => { const [, up] = LN[key], box = $('#fline'); plot(box, `<div class="ph"><h2>По матчам</h2>${tabsOf(Object.entries(LN).map(([k, x]) => [k, x[0]]), key, line, box)}</div>`, f.line.map(x => ({v: x[key], day: x.day, name: x.name, cls: 'w'})), {fmt: x => Math.round(x) + '%', up, unit: 'матчей', n: 5, win: 5, step: 20, start: 1, legend: '<i class="w"></i>матч'}); };
+  if (f.line.length >= 6) line(LN[code] ? code : 'ok'); else $('#fline').remove();
+}
+function flickView(src = D.duels ? 'val' : 'kov') {
+  const f = D.flicks, el = $('#flick'), pick = D.duels && f && f.sum ? `<div class="tabs src">${[['val', 'Valorant'], ['kov', "KovaaK's"]].map(([k, t]) => `<button data-src="${k}" aria-pressed="${k == src}">${t}</button>`).join('')}</div>` : '';
+  el.onclick = ev => { const b = ev.target.closest('[data-src]'); if (b) { flickView(b.dataset.src); $(`[data-src="${b.dataset.src}"]`).focus(); } };
+  const adv = D.advice ? `<div class="sect"><h2>${esc(D.advice.head)}</h2><p class="mut">${D.advice.at}</p><p class="adv">${esc(D.advice.text)}</p></div>` : '';
+  if (src == 'val') return duelView(adv, pick);
+  if (!f || !f.sum) { el.innerHTML = `<div class="now"><div class="n">0</div><div><h3>Фликов пока нет</h3><p>Сыграй в KovaaK's две-три попытки 1wall 6targets small. Мышь запишется сама, разбор появится здесь минут через двадцать.</p></div></div>${adv}`; return; }
+  const s = f.sum, [code, head, what, todo] = f.problem, big = {over: s.over + '%', under: s.under + '%', rush: s.rush + '%', spread: '±' + deg(s.spread), ok: s.ok + '%'}[code], cl = (v, good, bad) => v >= good ? 'up' : v < bad ? 'dn' : '';
+  const row = ([k, x]) => x ? `<tr><td>${k[0].toUpperCase() + k.slice(1)}</td><td class="n">${x.over}%</td><td class="n">${x.under}%</td><td class="n">${x.first}%</td></tr>` : '';
+  el.innerHTML = `${pick}<div class="now"><div class="n">${big}</div><div><h3>${esc(head)}</h3><p>${esc(what)} <em>${esc(todo)}</em></p></div></div>
+  <div class="st">${[['Первый патрон в цель', s.first, '%', cl(s.first, 92, 82), s.first], ['Рывок сразу в цель', s.ok, '%', cl(s.ok, 55, 35), s.ok], ['Доводка', s.fix, 'мс', cl(-s.fix, -140, -230), 100 - s.fix / 4], ['Выстрел на ходу', s.rush, '%', cl(-s.rush, -15, -30), s.rush]].map(([n, v, u, c, w]) => `<div class="${c}"><span>${n}</span><h3 class="n">${v}<small>${u}</small></h3><u><i style="width:${Math.max(2, Math.min(100, w))}%"></i></u></div>`).join('')}</div>
+  <div class="sect" id="fmap"></div>
+  <div class="sect" id="fline"></div>${adv}
+  <div class="sect"><h2>Где ошибаешься чаще</h2><table class="tb"><tr><th></th><th>Перелёт</th><th>Недолёт</th><th>Первый патрон</th></tr>${Object.entries(s.sizes).map(row).join('')}${Object.entries(s.sides).map(row).join('')}</table></div>`;
+  const map = key => {
+    const pts = key == 'land' ? f.dots : f.shots, R = 3, W = 1000, H = 400, k = W / 2 / R, box = $('#fmap'), lim = (v, m) => Math.max(-m, Math.min(m, v)), kind = p => key == 'shot' ? p[2] ? 'ok' : p[0] > 0 ? 'over' : 'under' : p[0] > f.near ? 'over' : p[0] < -f.near ? 'under' : 'ok';
+    box.innerHTML = `<div class="ph"><h2>${key == 'land' ? 'Куда приходит рывок' : 'Куда летит первый патрон'}</h2>${tabsOf([['land', 'Рывок'], ['shot', 'Первый патрон']], key, map, box)}</div>
+    <div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Слева недолёт, справа перелёт"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/>${pts.map((p, i) => `<circle class="d ${kind(p)}" style="--i:${i}" r="6" opacity=".8" cx="${(W / 2 + lim(p[0], R - .05) * k).toFixed(1)}" cy="${(H / 2 - lim(p[1], 1.15) * k).toFixed(1)}"/>`).join('')}<circle class="aimat" cx="${W / 2}" cy="${H / 2}" r="${f.near * k}"/><text x="18" y="34">не довёл</text><text x="${W - 18}" y="34" text-anchor="end">перелетел</text><text x="18" y="${H - 18}">3°</text><text x="${W - 18}" y="${H - 18}" text-anchor="end">3°</text></svg></div>
+    <p class="lg"><i class="under"></i>${key == 'land' ? 'недолёт' : 'мимо, ближе цели'}<i class="over"></i>${key == 'land' ? 'перелёт' : 'мимо, дальше цели'}<i class="ok"></i>в цель</p>`;
+  };
+  map('land');
+  const LN = {over: ['Перелёты', '%', -1, 10], under: ['Недолёты', '%', -1, 10], first: ['Первый патрон', '%', 1, 10], fix: ['Доводка', ' мс', -1, 50]}, line = key => { const [, u, up, step] = LN[key], box = $('#fline'); plot(box, `<div class="ph"><h2>По попыткам</h2>${tabsOf(Object.entries(LN).map(([k, x]) => [k, x[0]]), key, line, box)}</div>`, f.line.map(x => ({v: x[key], day: x.day, name: x.scenario, cls: 'w'})), {fmt: x => Math.round(x) + u, up, unit: 'попыток', n: 5, win: 5, step, start: 1, legend: '<i class="w"></i>попытка'}); };
+  if (f.line.length >= 6) line(LN[code] ? code : 'first'); else $('#fline').remove();
+}
+
+// ---- тренировка: сценарий, минуты, что делать, цель по первому выстрелу
+const PLAN = [
+  ['1wall 6targets small', 5, 'Четыре попытки. Медленно, каждый выстрел в цель, счёт не важен.', 95],
+  ['voxTS Static Click rAim', 4, 'Три попытки. Флик, короткая остановка, выстрел. На лету не стреляй.', 92],
+  ['Valorant Small Flicks', 4, 'Три попытки. Маленький довод до головы и один клик.', 95],
+  ['Стрельбище', 5, 'Vandal. Шаг, полная остановка, один патрон в голову.'],
+  ['Deathmatch', 8, 'Только одиночные. Промах: сместись и наведи заново.'],
+];
+const LISTS = [['4BK One Tap Mashin', 'ваншоты для Valorant и CS2', 'KovaaKsBaitingLongLostsector'], ['4BK Stop Overflicking', 'если перелетаешь цель', 'KovaaKsBobbingSalmonTroll'], ['Voltaic Static 1by1', 'разнообразие для статики', 'KovaaKsEntryfraggingEggplantPrism']];
+const runsOf = k => (D.aim.runs[k] || []).filter(r => r.first != null), date = s => { const [d, m, y] = s.split('.'); return new Date(y, m - 1, d); };
+let tick = 0;
+function trainView() {
+  const a = D.aim, el = $('#train'), five = k => { const x = runsOf(k).slice(-5); return x.length ? Math.round(mean(x.map(r => r.first))) : null; }, idle = a.last ? Math.floor((Date.now() - date(a.last)) / 864e5) : null, base = five(PLAN[0][0]);
+  const tap = L.slice(0, D.window).filter(m => m.tap != null).map(m => m.tap), game = tap.length ? Math.round(mean(tap)) : null, total = PLAN.reduce((s, p) => s + p[1], 0);
+  const main = idle > 3 ? [idle, word(idle, 'день', 'дня', 'дней') + ' без тренировки', `Последний раз ты открывал KovaaK's ${a.last}.${base != null ? ` В ${PLAN[0][0]} ты снимал первым выстрелом ${base}% целей, цель ${PLAN[0][3]}%.` : ''}`] : base != null ? [base + '%', 'Первый выстрел', `Столько целей ты снимаешь первым выстрелом. Цель ${PLAN[0][3]}%.${game != null ? ` В игре убийств одной пулей ${game}%.` : ''}`] : ['?', 'Первый выстрел', 'Сыграй план один раз, и здесь появится твоя цифра.'];
+  el.innerHTML = `<div class="now"><div class="n">${main[0]}</div><div><h3>${main[1]}</h3><p>${main[2]}</p></div></div>
+  <div class="sect"><div class="ph"><h2>${total} минут перед игрой</h2><button id="go" class="act">Начать</button></div><ol class="plan">${PLAN.map(([k, min, t, goal], i) => { const f = goal && five(k); return `<li data-i="${i}"><span class="n">${min}:00</span><div><b>${k}</b><p>${t}</p></div>${goal ? `<div class="to"><span class="n">${f == null ? '—' : f + '%'}</span><small>цель ${goal}%</small></div>` : ''}</li>`; }).join('')}</ol></div>
+  <div class="sect" id="aimp"></div>
+  <div class="sect"><h2>Плейлисты KovaaK's</h2><div class="lists">${LISTS.map(([n, t, c]) => `<div><b>${n}</b><span class="mut">${t}</span><code>${c}</code><button class="act" data-c="${c}">Скопировать код</button></div>`).join('')}</div></div>`;
+  const keys = Object.keys(a.runs).filter(k => runsOf(k).length >= 6).sort((x, y) => (PLAN.some(p => p[0] == y) - PLAN.some(p => p[0] == x)) || runsOf(y).length - runsOf(x).length).slice(0, 6);
+  const draw = k => { const box = $('#aimp'), head = `<div class="ph"><h2>Первый выстрел</h2>${tabsOf(keys.map(x => [x, x]), k, draw, box)}</div>`; plot(box, head, runsOf(k).map((r, i) => ({v: r.first, day: r.day, name: `Попытка ${i + 1}`, cls: 'w'})), {fmt: x => Math.round(x) + '%', unit: 'попыток', n: 5, win: 5, step: 10, start: 1, legend: '<i class="w"></i>попытка'}); };
+  if (keys.length) draw(keys[0]); else $('#aimp').remove();
+  el.addEventListener('click', ev => { const b = ev.target.closest('[data-c]'); if (b) { copy(b.dataset.c); b.textContent = 'Скопировано'; setTimeout(() => b.textContent = 'Скопировать код', 1500); } });
+  $('#go').onclick = () => tick ? stop() : start();
+}
+function copy(t) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }   // clipboard API без https не работает
+function stop() { clearInterval(tick); tick = 0; $('#go').textContent = 'Начать'; document.title = 'Тренер по Valorant'; document.querySelectorAll('.plan li').forEach((li, i) => { li.className = ''; $('.n', li).textContent = PLAN[i][1] + ':00'; }); }
+function start() {
+  const audio = new AudioContext(), t0 = Date.now(), ends = PLAN.reduce((a, p) => [...a, (a.at(-1) || 0) + p[1] * 60], []); let was = -1;
+  const beep = n => { for (let i = 0; i < n; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .22; o.frequency.value = 880; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .17); } };
+  const step = () => { const s = (Date.now() - t0) / 1000, i = ends.findIndex(e => s < e); if (i < 0) { beep(4); stop(); $('#go').textContent = 'Готово. Ещё раз'; return; } if (i != was) { if (was >= 0) beep(2); was = i; document.querySelectorAll('.plan li').forEach((li, k) => { li.className = k < i ? 'done' : k == i ? 'cur' : ''; if (k < i) $('.n', li).textContent = '✓'; }); } const left = Math.ceil(ends[i] - s), txt = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $(`.plan [data-i="${i}"] .n`).textContent = txt; document.title = `${txt} ${PLAN[i][0]}`; };
+  $('#go').textContent = 'Остановить'; step(); tick = setInterval(step, 250);
+}
+
+// Стартовый экран: прицел фликом сносит четыре цели, под каждой число. Потом он становится курсором.
+function homeView() {
+  const last = L.slice(0, D.window), r = D.rank, rows = [['match', 'Последний матч', L[0].score.total], ['form', 'Моя форма', Math.round(away(last))], ['train', 'Тренировка', `${PLAN.reduce((a, p) => a + p[1], 0)}<small>минут</small>`], ...(B ? [['best', 'Моя лучшая игра', B.games[0].score.total]] : []), ['history', 'История', `${D.total}<small>${word(D.total, 'игра', 'игры', 'игр')}</small>`]];
+  $('#home').innerHTML = `<div class="slab"></div><div class="hero2"><img class="agent" alt=""></div><div class="txt"><div class="hd"><h1>${esc(P.name || 'Valorant')}</h1><p class="rk">${r ? `${esc(r.tier)}, ${r.rr} RR` : 'Тренер по Valorant'}</p></div>
+  <nav>${rows.map(([k, t, n]) => `<button data-h="${k}"><b>${t}</b><span class="tg"><span class="n">${n}</span></span></button>`).join('')}</nav></div>`;
+  const h = $('#home'), xh = $('#xh'), h1 = $('h1', h), fit = () => { h1.style.fontSize = ''; const w = innerWidth > 900 ? innerWidth * .53 : innerWidth - 36, k = w / h1.scrollWidth, z = parseFloat(getComputedStyle(h1).fontSize), c = document.createRange(); c.selectNodeContents(h1); h1.style.fontSize = Math.min(z, z * w / c.getBoundingClientRect().width) + 'px'; };
+  let px = innerWidth * .7, py = innerHeight * .3, run = 0; const at = (x, y) => { px = x; py = y; xh.style.transform = `translate(${x}px,${y}px)`; };
+  const wait = ms => new Promise(f => setTimeout(f, ms));
+  const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const free = () => { h.querySelectorAll('.tg').forEach(t => t.classList.add('hit')); if (fine && !calm) h.classList.add('aim'); else xh.classList.remove('on'); };
+  homeView.set = async on => {
+    const id = ++run; h.classList.toggle('on', on); [$('header'), $('#match'), $('#form'), $('#flick'), $('#train')].forEach(x => x.inert = on); if (!on) { xh.classList.remove('on'); return; }
+    drawer(false); fit(); document.fonts.ready.then(fit); portrait($('.agent', h), A.agent_id ? A : L[0]); h.classList.remove('go', 'aim'); h.querySelectorAll('.hit').forEach(t => t.classList.remove('hit'));
+    if (calm) return; void h.offsetWidth; h.classList.add('go'); at(innerWidth * .7, innerHeight * .3); await wait(850); if (id != run) return; xh.classList.add('on'); await wait(260);
+    for (const t of h.querySelectorAll('.tg')) {
+      if (id != run) return; if (h.classList.contains('aim')) break;
+      const b = t.getBoundingClientRect(), x = b.right - 26, y = b.top + 26, ox = px, oy = py, m = k => `translate(${ox + (x - ox) * k}px,${oy + (y - oy) * k}px)`;
+      const a = xh.animate([{transform: m(0), easing: 'cubic-bezier(.3,0,.1,1)'}, {transform: m(1.06), offset: .7}, {transform: m(1)}], {duration: 170}); await a.finished.catch(() => {}); if (id != run) return; at(x, y); t.classList.add('hit'); await wait(170);
+    }
+    const a = xh.animate([{transform: xh.style.transform}, {transform: `translate(${innerWidth * .62}px,${innerHeight * .3}px)`}], {duration: 380, easing: 'cubic-bezier(.3,0,.1,1)'}); await a.finished.catch(() => {}); if (id != run) return; if (!h.classList.contains('aim')) at(innerWidth * .62, innerHeight * .3); free();
+  };
+  h.onpointermove = ev => { if (h.classList.contains('aim') && !FX.busy) { at(ev.clientX, ev.clientY); xh.classList.add('on'); } };
+  h.onclick = ev => { const b = ev.target.closest('[data-h]'); if (!b) { if (!h.classList.contains('aim')) { run++; free(); } return; } const k = b.dataset.h, go = () => { if (k == 'match') show(L[0]); view(k); }; if (calm) return go(); if (FX.busy) return; h.classList.add('aim'); run++; FX.play(A.agent, ev.clientX || px, ev.clientY || py, h, go, THEME[A.agent] || ['#8B5CF6', '#2DD4BF']); };
+  if (!calm) (window.requestIdleCallback || setTimeout)(() => FX.load(A.agent));
+  $('#tohome').onclick = () => view('home');
+}
+let cur = null;
+async function show(m) {
+  const full = m; m = L.find(x => x.id == m.id) || m; cur = m;
+  if (m.lite) { try { Object.assign(m, full.board ? full : await (await fetch('/api/match?id=' + m.id)).json()); delete m.lite; } catch { $('#one').innerHTML = '<div class="empty"><h2>Матч не загрузился</h2><p>Проверь, что ты в Tailscale, и нажми на матч ещё раз.</p></div>'; return; } if (cur != m) return; }
+   const s = m.score, a = mainOf(m);
+  document.querySelectorAll('.g').forEach(b => { const on = L[b.dataset.i] == m; b.setAttribute('aria-pressed', on); if (on) { const l = $('#list'); l.scrollTo({top: b.offsetTop - l.clientHeight / 2, behavior: calm ? 'auto' : 'smooth'}); } });
+  const row = x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.me ? 'Ты' : x.name || 'Скрыт')}<small>${esc(x.agent)}</small></td><td class="n">${x.score}</td><td>${x.k}/${x.d}/${x.a}</td><td>${pc(x.hs)}</td><td class="x">${pc(x.tap)}</td><td>${x.fk}:${x.fd}</td><td class="x">${Math.round(x.adr)}</td><td class="x">${pc(x.kast)}</td></tr>`;
+  $('#one').innerHTML = `<div id="top"><img class="agent" alt=""><div><h2>${esc(m.map)}, ${esc(m.agent)}<span class="step"><button data-s="-1" aria-label="Матч новее" ${m == L[0] ? 'disabled' : ''}><svg width="12" height="20" fill="none" stroke="currentColor" stroke-width="3"><path d="M10 2 2 10l8 8"/></svg></button><button data-s="1" aria-label="Матч старше" ${m == L.at(-1) ? 'disabled' : ''}><svg width="12" height="20" fill="none" stroke="currentColor" stroke-width="3"><path d="m2 2 8 8-8 8"/></svg></button></span></h2><p class="res"><span class="${col(m.result)}">${RES[m.result]} ${m.won}:${m.lost}</span> <span class="mut">${m.day}${m.rr == null ? '' : ', ' + sign(m.rr) + ' RR'}</span></p>
+    <div class="pt"><div id="pts" class="n">${calm ? s.total : was}</div><b>${NAME[s.grade]}<small>лучше ${s.better}% игроков</small></b></div></div></div>
+   ${a ? nowBlock(a.bad, a.v) : ''}
+   <div class="st">${tiles(m)}</div>
+   <div class="sect"><h2>Раунды</h2><div class="rounds">${roundsOf(m)}</div>${LG}</div>
+   <div class="sect"><h2>Таблица</h2><table class="tb"><tr><th></th><th>Оценка</th><th>K/D/A</th><th>HS%</th><th class="x">Ваншоты</th><th>FK:FD</th><th class="x">ADR</th><th class="x">KAST</th></tr>
+   <tr class="t"><th colspan="8">Твоя команда</th></tr>${m.board.filter(x => x.ally).map(row).join('')}<tr class="t"><th colspan="8">Соперники</th></tr>${m.board.filter(x => !x.ally).map(row).join('')}</table></div>`;
+  count($('#pts'), s.total); portrait($('#one .agent'), m);
+}
+function formView() {
+  const n = D.window, c = D.contact, C = D.compare.filter(x => x.verdict != 'мало матчей'), bad = C[0], good = C.at(-1), g = D.goal;
+  const last = L.slice(0, n), me = k => { const x = last.map(m => m[k]).filter(x => x != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; }, pl = k => { const x = last.map(m => m.place[k]).filter(x => x != null); return x.length ? Math.round(x.reduce((a, b) => a + b, 0) / x.length) : null; };
+  const TIP = {kast: ['KAST', 'Держись рядом с напарником, чтобы тебя разменяли.'], adr: ['ADR', 'Чаще стреляй вместе с командой.'], hs: ['Хедшоты', 'Держи прицел на уровне головы ещё до выхода из-за угла.'], tap: ['Ваншоты в голову', 'Остановись, один или два патрона, шаг в сторону. Не зажимай.'], fd: ['Умираешь первым', 'Не открывай раунд один: жди флешку, инфу или напарника.'], traded: ['Смерти без размена', 'Перед дракой смотри, успеет ли напарник.']};
+  const val = (x, y) => Math.round(y) + x.unit, isBad = bad && bad.verdict == 'отстаёшь', x = isBad ? bad : good, duel = x && [x.key == 'traded' ? Math.round(100 - x.me) + '%' : val(x, x.me), isBad ? TIP[x.key][0] : x.name, `Обычно у игроков ${x.key == 'traded' ? Math.round(100 - x.lobby) + '%' : val(x, x.lobby)}.`, TIP[x.key][1]];
+  const cw = last.reduce((a, m) => [a[0] + m.clutch.filter(x => x[1]).length, a[1] + m.clutch.length], [0, 0]), kd = last.reduce((a, m) => a + m.k, 0) / Math.max(1, last.reduce((a, m) => a + m.d, 0));
+  const bars = (t, it) => it.length ? `<div><h3>${t}</h3><table><tr><th></th><th>игр</th><th>побед</th></tr>${it.map(x => `<tr><td>${esc(x.name)}</td><td>${x.n}</td><td>${x.win}%</td></tr>`).join('')}</table></div>` : '';
+  $('#form').innerHTML = `<h2 style="margin-bottom:20px">Последние ${n} ${word(n, 'игра', 'игры', 'игр')}</h2>
+  ${duel ? nowBlock(isBad, duel) : `<p>Нужно хотя бы ${D.min} игр, чтобы сравнивать.</p>`}
+  ${g ? `<p class="goal"><b>Цель недели</b> ${esc(g.name).replace('Убийства одной пулей', 'Ваншоты').replace('Попадания в голову', 'HS%')}: ${g.bound} ${Math.round(g.target)}${g.unit}. Сейчас <b class="${g.done ? 'plus' : ''}">${g.now == null ? '—' : Math.round(g.now) + g.unit}</b></p>` : ''}
+  <div class="sect" id="prog"></div>
+  <div class="st" style="margin-top:44px">${tile('HS%', pc(me('hs')), pl('hs')) + tile('Убийства в голову', pc(me('hk')), pl('hk')) + tile('Ваншоты в голову', pc(me('tap')), pl('tap')) + tile('Первые убийства', one(me('fk')), pl('fk'), 'за игру') + tile('Первые смерти', one(me('fd')), pl('fd'), 'за игру') + tile('K/D', kd.toFixed(2), pl('kd')) + tile('KAST', pc(me('kast')), pl('kast')) + tile('Клатчи', `${cw[0]} из ${cw[1]}`, null)}</div>
+  <div class="sect duo"><div><h2>Первый контакт</h2><div class="split"><div style="flex:${Math.max(c.won, 1)}">${c.won}</div><div style="flex:${Math.max(c.lost, 1)}">${c.lost}</div></div><p><span class="plus">Первым убил</span> ${num(c.won, 'раз', 'раза', 'раз')}, <span class="minus">первым умер</span> ${num(c.lost, 'раз', 'раза', 'раз')}.</p></div>
+   <div><h2>Клатчи за ${acc(D.total)}</h2><table><tr><th></th><th>было</th><th>выиграл</th></tr>${Object.entries(D.clutches).map(([x, [w, k]]) => `<tr><td>1 на ${x}</td><td>${k}</td><td>${w}</td></tr>`).join('')}</table></div></div>
+  <div class="sect"><h2>Оружие</h2><table><tr><th></th><th>убийств</th><th>ваншоты</th></tr>${D.guns.map(([a, k, t]) => `<tr><td>${esc(a)}</td><td>${k}</td><td>${pc(t)}</td></tr>`).join('')}</table></div>
+  <details><summary>Карты, агенты, время суток, интернет</summary><div class="duo">${bars('Карты', D.maps)}${bars('Агенты', D.agents)}</div><div class="duo">${bars('Время суток', D.hours)}${bars('Интернет во время игры', D.net)}</div></details>`;
+  progress('tap');
+}
+
+function bestView() {
+  const m = B.games[0], s = m.score;
+  $('#best').innerHTML = `<div class="in"><button class="close">Закрыть</button><div class="hero"><img class="agent" alt=""><h2>Моя лучшая игра</h2><p style="font-size:22px;font-weight:600;margin-top:10px">${esc(m.map)}, ${esc(m.agent)}<br>${RES[m.result]} ${m.won}:${m.lost}, ${m.day}</p>
+  <div class="n huge ${s.total == 1000 ? 'k' : ''}">${s.total}</div></div>
+  <div class="st">${tiles(m)}</div>
+  <div class="rounds" style="margin-top:44px">${roundsOf(m)}</div>${LG}<button class="lk" data-b="0">Открыть матч</button>
+  <div class="top" style="margin-top:56px"><h3 style="margin-bottom:14px">Следующие по оценке</h3>${B.games.slice(1).map((x, i) => `<button data-b="${i + 1}"><span>${esc(x.map)}, ${esc(x.agent)}, ${x.k}/${x.d}/${x.a}, ${x.day}</span><span class="n">${x.score.total}</span></button>`).join('')}<p style="margin-top:14px">Всего ${games(B.of)} с ${B.since}</p></div></div>`;
+  const best = $('#best'), btn = $('#bestbtn'), rest = [$('header'), $('#match'), $('#form'), $('#flick'), $('#train'), $('#home')].filter(Boolean);
+  const set = on => { const r = btn.getBoundingClientRect(); best.style.setProperty('--x', r.left + r.width / 2 + 'px'); best.style.setProperty('--y', r.top + r.height / 2 + 'px'); best.classList.toggle('on', on); $('#xh').classList.toggle('on', !on && back == 'home' && !!$('#home.aim')); rest.forEach(x => x.inert = on); if (!on && back == "home") [$("header"), $("#match"), $("#form"), $("#flick"), $("#train")].forEach(x => x.inert = true); document.documentElement.style.overflowY = on ? 'hidden' : ''; if (on) { portrait($('.agent', best), m); best.scrollTop = 0; $('.close', best).focus({preventScroll: true}); } else btn.focus({preventScroll: true}); };
+  btn.onclick = () => { view('best'); }; $('.close', best).onclick = () => { view(back); }; addEventListener('keydown', ev => { if (ev.key == 'Escape' && best.classList.contains('on')) view(back); });
+  best.addEventListener('click', ev => { const b = ev.target.closest('[data-b]'); if (b && $('#one')) { show(B.games[b.dataset.b]); view('match'); } });
+  bestView.set = set;
+}
+
+let back = 'home';
+function view(v) { location.hash = '/' + v; }   // косая черта, чтобы браузер не прыгал к блоку с таким id
+function route() {
+  const h = location.hash.replace(/^#\/?/, ''), v = h == 'best' && B ? back : ['form', 'match', 'train', 'flick', 'history'].includes(h) ? h.replace('history', 'match') : 'home', best = !!B && h == 'best';
+  if (!L.length) { if (B) bestView.set(best); return; }
+  if (back != v || !route.done) {
+    if (v != 'home') { $('#match').hidden = v != 'match'; $('#form').hidden = v != 'form'; $('#train').hidden = v != 'train'; $('#flick').hidden = v != 'flick'; document.querySelectorAll('nav [data-v]').forEach(b => b.toggleAttribute('aria-current', b.dataset.v == v)); scrollTo(0, 0); }
+    if (v == 'home' || back == 'home' && route.done) homeView.set(v == 'home'); if (v != 'match') drawer(false); back = v;
+  }
+  if (!cur && v == 'match') show(L[0]); if (h == 'history') drawer(true);
+  if (B && best != $('#best').classList.contains('on')) bestView.set(best);
+  route.done = 1;
+}
+if (!L.length) $('#match').outerHTML = `<div class="empty"><h2>Здесь пока нет матчей</h2><p class="mut" style="margin-top:12px">Сыграй один. Он появится примерно через 15 минут после конца.</p><p style="margin-top:20px">${D.queues.map(([q, t]) => `<a href="?q=${q}">${t}</a>`).join(' &nbsp; ')}</p></div>`;
+else { matchView(); formView(); flickView(); trainView(); homeView(); }
+if (B) bestView();
+document.querySelectorAll('nav [data-v]').forEach(b => b.onclick = () => view(b.dataset.v));
+addEventListener('hashchange', route); route();
+</script>
+</html>

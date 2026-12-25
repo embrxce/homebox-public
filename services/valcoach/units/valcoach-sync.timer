@@ -1,0 +1,10 @@
+[Unit]
+Description=valcoach: каждые 15 минут
+
+[Timer]
+# По часам, а не от прошлого запуска: пропуск по ConditionPathExists не должен остановить таймер.
+OnCalendar=*:0/15
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

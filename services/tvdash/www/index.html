@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru" translate="no">
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>homebox</title>
+<style>
+@font-face { font-family: Overpass; src: url(fonts/overpass-cyrillic-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Overpass; src: url(fonts/overpass-latin-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+:root {
+  /* палитра «Щит управления», тёмный вариант */
+  --shield: #2A2F32; --panel: #353B3F; --text: #E6E8E4; --label: #B4BBB9; --rail: #5A6267;
+  --ok: #6CC08B; --warn: #E3B341; --down: #F2837A;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--shield); overflow: hidden; cursor: none; }
+/* Старые телевизоры обрезают края: 5% поля с каждой стороны. */
+body {
+  width: 1920px; height: 1080px; padding: 54px 96px; color: var(--text);
+  font: 400 40px/1.2 Overpass, sans-serif; font-variant-numeric: tabular-nums;
+  display: grid; grid-template: 1fr auto / minmax(0, 1fr) 600px; column-gap: 72px;
+}
+#now { align-self: center; }
+#clock { font-size: 425px; font-weight: 700; line-height: .8; letter-spacing: -.045em; margin-left: -18px; white-space: nowrap; }
+#date { font-size: 68px; font-weight: 300; margin-top: 56px; }
+#verdict { font-size: 48px; font-weight: 600; margin-top: 22px; color: var(--ok); }
+#verdict.down { color: var(--down); }
+#verdict.warn { color: var(--warn); }
+#lamps { align-self: center; list-style: none; background: var(--panel); padding: 20px 40px; }
+#lamps li { display: flex; align-items: center; gap: 28px; height: 88px; }
+#lamps li + li { border-top: 2px solid var(--rail); }
+.lamp { width: 30px; height: 30px; border-radius: 50%; background: var(--ok); flex: none; }
+.down .lamp { background: none; border: 6px solid var(--down); }
+.off .lamp { background: none; border: 4px solid var(--label); }
+#lamps span { white-space: nowrap; }
+#lamps .state { margin-left: auto; font-size: 32px; color: var(--label); }
+#lamps .down .state { color: var(--down); font-weight: 600; }
+#gauges { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; border-top: 2px solid var(--rail); padding-top: 32px; }
+#gauges dt { font-size: 32px; color: var(--label); }
+#gauges dd { font-size: 76px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+#gauges small { font-size: 38px; font-weight: 400; margin-left: 10px; }
+#gauges .warn { color: var(--warn); }
+#gauges .down { color: var(--down); }
+</style>
+<body>
+<section id="now">
+  <div id="clock">00:00</div>
+  <div id="date"></div>
+  <div id="verdict"></div>
+</section>
+<ul id="lamps"></ul>
+<dl id="gauges"></dl>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = o => new Intl.DateTimeFormat("ru-RU", o);
+const hm = fmt({ hour: "2-digit", minute: "2-digit" }), day = fmt({ weekday: "long", day: "numeric", month: "long" });
+const ymd = fmt({ year: "numeric", month: "2-digit", day: "2-digit" });
+const GB = 2 ** 30, STALE = 60;
+let data = null, version = null, started = Date.now() / 1000;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function put(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+function tick() {
+  const now = new Date(), d = day.format(now);
+  put("clock", hm.format(now));
+  put("date", d[0].toUpperCase() + d.slice(1));
+  // Сдвиг на пару пикселей каждые 10 минут, чтобы картинка не отпечатывалась на матрице.
+  const n = Math.floor(now / 6e5);
+  document.body.style.transform = `translate(${n % 5 * 2 - 4}px, ${Math.floor(n / 5) % 5 * 2 - 4}px)`;
+  verdict();
+}
+
+function verdict() {
+  const age = Date.now() / 1000 - (data ? data.time : started), v = $("verdict");
+  let cls = "", text = "Всё работает";
+  if (age > STALE) { cls = "warn"; text = data ? "Нет свежих данных с " + hm.format(data.time * 1000) : "Сервер не отдаёт данные"; }
+  else if (!data) text = "";
+  else {
+    const bad = data.services.filter(s => !s.ok).map(s => s.name);
+    if (data.internet_ms == null) bad.unshift("Интернет");
+    if (bad.length) { cls = "down"; text = bad.length > 2 ? `Не работает: ${bad.length} из ${data.services.length + 1}` : "Не работает: " + bad.join(", "); }
+  }
+  v.className = cls; put("verdict", text);
+}
+
+function lamp(name, cls, state) {
+  const li = el("li", cls);
+  li.append(el("span", "lamp"), el("span", "", name), el("span", "state", state));
+  return li;
+}
+
+function when(ts) {
+  const days = Math.round((Date.parse(iso(Date.now())) - Date.parse(iso(ts * 1000))) / 864e5);
+  return days <= 0 ? ["сегодня", ""] : days === 1 ? ["вчера", ""] : [days, "дн. назад"];
+}
+const iso = t => ymd.format(t).split(".").reverse().join("-");
+
+function render() {
+  const d = data;
+  $("lamps").replaceChildren(
+    ...d.services.map(s => lamp(s.name, s.ok ? "" : "down", s.ok ? "" : "не отвечает")),
+    lamp("Игровой ПК", d.pc ? "" : "off", d.pc ? "" : "не в сети"));
+  const level = (v, warn, down) => v >= down ? "down" : v >= warn ? "warn" : "";
+  const g = [
+    ["Интернет", d.internet_ms ?? "нет", d.internet_ms == null ? "" : "мс", d.internet_ms == null ? "down" : level(d.internet_ms, 200, 1e9)],
+    ["Процессор", d.cpu ?? "?", d.cpu == null ? "" : "%", ""],
+    ["Температура", d.temp ?? "?", d.temp == null ? "" : "°C", level(d.temp ?? 0, 80, 92)],
+    ["Память свободна", (d.mem_free / GB).toFixed(1).replace(".", ","), "ГБ", level(-d.mem_free / GB, -0.5, -0.3)],
+    ["Диск свободен", Math.round(d.disk_free / GB), "ГБ", level(1 - d.disk_free / d.disk_total, 0.85, 0.95)],
+    ["Бэкап сервера", ...(d.backup ? when(d.backup) : ["нет", ""]), d.backup ? level(Date.now() / 1000 - d.backup, 26 * 3600, 72 * 3600) : "down"],
+  ];
+  $("gauges").replaceChildren(...g.map(([name, val, unit, cls]) => {
+    const box = el("div"), dd = el("dd", cls, val);
+    if (unit) dd.append(el("small", "", unit));
+    box.append(el("dt", "", name), dd);
+    return box;
+  }));
+}
+
+async function poll() {
+  try {
+    const r = await fetch("api/status?tv", { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      data = await r.json();
+      if (version && version !== data.version) return location.reload();
+      version = data.version;
+      render(); verdict();
+    }
+  } catch (e) { /* возраст данных покажет verdict() */ }
+}
+tick(); poll();
+setInterval(tick, 1000); setInterval(poll, 5000);
+</script>

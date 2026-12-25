@@ -1,0 +1,6 @@
+[Unit]
+Description=tvdash: перезапустить дашборд, если страница зависла
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tvdash/tvdash-watch

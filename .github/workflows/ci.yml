@@ -1,0 +1,95 @@
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck yamllint sqlite3 jq
+      - name: Shell scripts
+        env:
+          LANG: C.UTF-8
+        run: git grep -lE '^#!(/usr/bin/env bash|/bin/(ba)?sh)' -- ':!*.md' ':!*.yml' | xargs shellcheck -S error
+      - name: Shell scripts, new code is held to a stricter level
+        env:
+          LANG: C.UTF-8
+        run: shellcheck -S style system/care/*.sh services/install-apps.sh system/phone-share.sh
+      - name: Python
+        run: git ls-files '*.py' | xargs -r python3 -m py_compile
+      - name: Telegram remote tests
+        run: shellcheck -S style services/pult/install.sh && cd services/pult && python3 -m unittest
+      - name: PC black box tests
+        run: shellcheck -S style services/blackbox/install.sh && cd services/blackbox && python3 -m unittest
+      - name: DNS interrogation tests
+        run: shellcheck -S style services/dopros/install.sh && cd services/dopros && python3 -m unittest
+      - name: Live status tests
+        run: shellcheck -S style services/livestatus/install.sh && cd services/livestatus && python3 -m unittest
+      - name: YAML
+        run: yamllint -d relaxed .
+      - name: Self-care tests
+        run: bash system/care/test.sh && bash system/care/notify-test.sh
+      - name: Search, clips, digest, Valorant coach tests
+        run: |
+          command -v ffmpeg || sudo apt-get install -y -q ffmpeg
+          pip install -q --break-system-packages -r services/find/requirements.txt
+          for d in find clips digest valcoach; do (cd "services/$d" && python3 -m unittest); done
+  tgmcp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Telegram connector gateway, same pinned packages as on the server
+        run: |
+          mkdir wheels
+          while read -r sum url; do
+            curl -fsS --retry 3 "$url" -o "wheels/${url##*/}"
+            echo "$sum  wheels/${url##*/}" | sha256sum -c --quiet
+          done < services/tgmcp/wheels.txt
+          python3 -m venv venv
+          venv/bin/pip install -q --no-index --find-links wheels wheels/*
+          venv/bin/python services/tgmcp/test_gateway.py
+  blackbox-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Black box recorder on real Windows, catches processes, a registry write and a killed connection
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /platform:x64 /r:System.ServiceProcess.dll /out:blackbox.exe pc\blackbox\blackbox.cs
+          if ($LASTEXITCODE) { exit 1 }
+          python services/blackbox/windows_check.py blackbox.exe
+      - name: The installer parses in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $e = $null
+          [void][Management.Automation.Language.Parser]::ParseFile("$PWD\pc\blackbox\install.ps1", [ref]$null, [ref]$e)
+          if ($e) { $e; exit 1 }
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks, whole history
+        env:
+          VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$VERSION"
+          curl -fsSLO "$base/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/gitleaks_${VERSION}_checksums.txt"
+          sha256sum -c --ignore-missing "gitleaks_${VERSION}_checksums.txt"
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+          ./gitleaks git --redact --no-banner .

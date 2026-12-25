@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аквариум программ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%230d4250' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23d8b13f' d='M3 5c3-3 6-1 5 2s-6 3-5-2'/%3E%3Cpath fill='%23ff5a3c' d='M9 10c1-2 4-2 4 1s-5 2-4-1'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: Piazzolla; src: url(/fonts/piazzolla-cyrillic-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Piazzolla; src: url(/fonts/piazzolla-latin-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0000-03FF, U+2000-206F, U+2122, U+2212; }
+@font-face { font-family: Piazzolla; font-style: italic; src: url(/fonts/piazzolla-cyrillic-wght-italic.woff2); font-weight: 100 900; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Piazzolla; font-style: italic; src: url(/fonts/piazzolla-latin-wght-italic.woff2); font-weight: 100 900; unicode-range: U+0000-03FF, U+2000-206F, U+2122, U+2212; }
+@font-face { font-family: Commissioner; src: url(/fonts/commissioner-cyrillic-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Commissioner; src: url(/fonts/commissioner-latin-wght-normal.woff2); font-weight: 100 900; unicode-range: U+0000-03FF, U+2000-206F, U+2122, U+2212; }
+/* Космос и свет. Красный отдан паразитам, охра главному роду, больше цветов нет: остальное рисует сама планета. */
+:root { color-scheme: dark; --deep: #071015; --veil: #0a161ce6; --line: #38535b; --ink: #eef3f0; --soft: #a3b6b7; --pest: #ff8a72; --mine: #ecc06a; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--deep); scrollbar-color: var(--line) transparent; }
+body { color: var(--ink); font: 17px/1.5 Commissioner, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+#planet { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -4px; }
+#planet:active { cursor: grabbing; } .aim #planet { cursor: crosshair; }
+#tip { position: fixed; pointer-events: none; background: var(--veil); padding: 5px 12px; font-size: 15px; white-space: nowrap; z-index: 9; }
+.sp { font-family: Piazzolla, serif; font-style: italic; }
+#menu, #hint, #goal, #do, #fork, #title, #lead { text-shadow: 0 0 3px #071015, 0 0 9px #071015, 0 0 20px #071015; }
+#menu { position: fixed; right: 28px; top: 22px; z-index: 8; padding: 8px 4px; font: 600 21px/1.2 Piazzolla, serif; }
+#menu:hover, #do:hover, .link:hover, .row:hover .sp, .big:hover, .gift:hover b, #goal:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+#hint { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); margin: 0; width: max-content; max-width: min(600px, calc(100vw - 48px)); text-align: center; font: 500 23px/1.3 Piazzolla, serif; text-wrap: balance; pointer-events: none; transition: opacity .8s; }
+.open #hint { left: calc((100vw - 440px) / 2); max-width: calc(100vw - 500px); } .deck #hint, .open #title, .deck #title { display: none; }
+#title { position: fixed; left: 0; right: 0; top: 50%; z-index: 4; margin: 0; transform: translateY(-50%); text-align: center; pointer-events: none; font: 700 clamp(44px, 9vw, 132px)/.95 Piazzolla, serif; letter-spacing: -.03em; opacity: 0; }
+#title.on { animation: herald 5.5s cubic-bezier(.2, .7, .2, 1) both; } @keyframes herald { 0% { opacity: 0; letter-spacing: .12em; } 18%, 70% { opacity: 1; } 100% { opacity: 0; letter-spacing: -.03em; } }
+@media (prefers-reduced-motion: reduce) { #title.on { animation-name: plain; } @keyframes plain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }
+#panel { position: fixed; right: 0; top: 0; bottom: 0; width: 440px; background: linear-gradient(90deg, #0a161c00, var(--veil) 22%); overflow-y: auto; padding: 84px 40px 44px 76px; overscroll-behavior: contain; }
+h1 { font: 700 46px/.98 Piazzolla, serif; margin: 0 0 26px; letter-spacing: -.02em; }
+h2 { font: 700 34px/1.08 Piazzolla, serif; margin: 0 0 18px; letter-spacing: -.01em; } section > h2:not(:first-of-type) { margin-top: 34px; font-size: 26px; }
+p { margin: 0 0 14px; max-width: 60ch; } .dim, small { color: var(--soft); font-size: 15px; }
+.big { display: block; font: 500 34px/1.1 Piazzolla, serif; padding: 10px 0; }
+.big[aria-pressed=true]::after { content: ", включено"; color: var(--soft); }
+#star { margin: -30px 0 10px; } #star #portrait { height: 210px; }
+.link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: #6d878c; padding: 6px 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; width: 100%; padding: 9px 0; align-items: baseline; } .row .sp { font-size: 23px; line-height: 1.25; } .row small { grid-column: 1 / 3; }
+.pest { color: var(--pest) !important; } .mine { color: var(--mine); }
+#portrait { display: block; width: 100%; height: 300px; margin-bottom: 10px; }
+#card h2:first-of-type { font: italic 600 40px/1.02 Piazzolla, serif; margin-bottom: 8px; }
+.code { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 4px; margin: 14px 0 12px; }
+.code > * { aspect-ratio: 1; display: block; width: 100%; background: #2c444b; } .code .copy { background: var(--ink); } .code .born { background: #7f9ca0; } .code .on { outline: 2px solid var(--mine); outline-offset: 2px; } button.cell:hover { outline: 2px solid var(--soft); }
+#doing { min-height: 3em; margin-bottom: 6px; }
+.acts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 8px 0 18px; }
+.gift { display: block; width: 100%; padding: 7px 0; } .gift b { display: block; font: 600 21px/1.2 Piazzolla, serif; } summary.big { color: var(--ink); list-style: none; } summary.big::-webkit-details-marker { display: none; } #small .big { font-size: 25px; } .big small { display: block; font: 15px/1.4 Commissioner, sans-serif; } #small details { padding: 0; } #gifts, #laws { padding: 0 0 12px 20px; margin: 0; }
+#goal { position: fixed; left: 28px; top: 22px; z-index: 2; max-width: min(420px, 58vw); } #goal b { display: block; font: 600 27px/1.2 Piazzolla, serif; color: var(--mine); } #goal span { display: block; color: var(--ink); }
+#fork { position: fixed; left: 28px; bottom: 34px; z-index: 2; width: 360px; } #ask { margin: 0 0 14px; font: 600 27px/1.15 Piazzolla, serif; text-wrap: balance; } #fork div { display: flex; gap: 22px; align-items: center; } .open #fork, .aim #fork, .deck #fork, .deck #goal, .deck #do { display: none; } @media (max-width: 1100px) { .asking:not(.open):not(.aim) #hint { bottom: 200px; } }
+#missed { list-style: none; margin: 0 0 24px; padding: 0; } #missed li { padding: 9px 0; font: 500 22px/1.3 Piazzolla, serif; }
+#do { position: fixed; right: 28px; bottom: 30px; z-index: 2; padding: 8px 4px; font: 600 30px/1.2 Piazzolla, serif; } .open #do, .aim #do { display: none; }
+.main { padding: 13px 24px; background: var(--ink); color: var(--deep); font-weight: 600; text-shadow: none; } .main:hover { background: #fff; } button:disabled { opacity: .55; cursor: default; }
+summary { cursor: pointer; padding: 8px 0; color: var(--soft); } details > :nth-child(2) { margin-top: 8px; }
+.line, .log { list-style: none; margin: 0 0 18px; padding: 0; } .line button { padding: 3px 0; } .line .sp { font-size: 19px; }
+#river { display: block; width: 100%; height: 220px; background: #0d1c23; cursor: pointer; }
+.axis { display: flex; justify-content: space-between; color: var(--soft); font-size: 15px; padding: 6px 0 24px; }
+.log li { padding: 7px 0; } .log time { display: block; color: var(--soft); font-size: 15px; } .log .sp { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+label { display: block; margin-bottom: 16px; } input, select { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; background: #0d1c23; border: 1px solid #7d9296; border-radius: 0; font-size: 17px; } input::placeholder { color: var(--soft); }
+/* Судьбы: высокие полосы, раскрыта одна. Слева в это время сама планета показывает, что с ней будет. */
+#deck { position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(62vw, 1080px); display: flex; }
+#lead { position: fixed; z-index: 5; left: 28px; top: 22px; margin: 0; width: calc(100vw - min(62vw, 1080px) - 56px); font: 700 clamp(28px, 3.2vw, 46px)/1 Piazzolla, serif; letter-spacing: -.02em; text-wrap: balance; } #lead + .link { position: fixed; z-index: 5; left: 28px; bottom: 30px; }
+.fate { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; transition: flex-grow .55s cubic-bezier(.2, .8, .2, 1); background: var(--deep); }
+.fate img { position: absolute; left: 50%; top: 0; height: 100%; width: max(100%, 430px); object-fit: cover; transform: translateX(-50%); filter: brightness(.68) saturate(.85); transition: filter .5s; pointer-events: none; }
+.fate:hover img { filter: brightness(.9); } .fate.on { flex-grow: 6.2; } .three .fate.on { flex-grow: 3; } .fate.on img { filter: none; }
+.pick { position: absolute; inset: 0; width: 100%; outline-offset: -5px; } .fate.on .pick { cursor: default; }
+.pick span { position: absolute; left: 50%; bottom: 30px; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); font: 600 23px/1 Piazzolla, serif; white-space: nowrap; text-shadow: 0 0 10px #071015, 0 0 3px #071015; } .fate.on .pick span { display: none; }
+.tell { position: absolute; left: 0; bottom: 0; width: 100%; min-width: 300px; padding: 150px 28px 32px; background: linear-gradient(#07101500, #071015d9 52%, #071015f2); pointer-events: none; opacity: 0; visibility: hidden; } .fate.on .tell { opacity: 1; visibility: visible; transition: opacity .35s .22s; } .tell > button { pointer-events: auto; }
+.tell b { display: block; font: 700 clamp(34px, 3.4vw, 52px)/.95 Piazzolla, serif; letter-spacing: -.02em; margin-bottom: 12px; } .tell p { max-width: 34ch; } .tell .dim { margin-bottom: 18px; }
+@media (max-width: 760px) {
+  #menu { right: 18px; top: 12px; } #hint { font-size: 20px; bottom: 84px; width: calc(100vw - 48px); }
+  /* Чуть прозрачный фон: с глухим Chromium иногда не рисует планету над панелью. */
+  #panel { background: linear-gradient(#0a161c00, #0a161cf5 60px); top: auto; left: 0; width: 100%; height: 62vh; height: 62svh; padding: 62px 22px 34px; } #portrait { height: 190px; } h1 { font-size: 38px; } .big { font-size: 29px; padding: 8px 0; } #star { display: none; }
+  #goal { left: 18px; top: 12px; } #goal b { font-size: 22px; } #do { right: 18px; bottom: 16px; font-size: 26px; } .asking:not(.open) #do { bottom: auto; top: 52px; font-size: 22px; } #fork { left: 18px; bottom: 18px; width: calc(100vw - 36px); } #ask { font-size: 23px; } .asking:not(.open):not(.aim) #hint { bottom: 190px; }
+  .open #hint { left: 50%; bottom: calc(62vh + 4px); max-width: calc(100vw - 48px); font-size: 17px; }
+  #deck { opacity: .998; width: 100%; left: 0; top: 34vh; top: 34svh; flex-direction: column; } #lead { left: 18px; top: 14px; width: calc(100vw - 130px); font-size: 27px; } #lead + .link { left: 18px; bottom: auto; top: calc(34svh - 46px); }
+  .fate img, .fate.on img { width: 100%; height: auto; min-height: 100%; top: 50%; transform: translate(-50%, -50%); } .pick span { writing-mode: horizontal-tb; transform: translateY(50%); left: 20px; bottom: 50%; } .fate.on { flex-grow: 7; } .three .fate.on { flex-grow: 3.4; }
+  .tell { padding: 40px 20px 18px; background: linear-gradient(90deg, #071015e0, #07101570); height: 100%; } .tell b { font-size: 32px; margin-bottom: 8px; } .tell p { margin-bottom: 8px; font-size: 16px; line-height: 1.4; } .tell .dim { margin-bottom: 10px; } .tell .main { padding: 10px 20px; }
+}
+</style>
+<canvas id="planet" role="application" aria-label="Планета программ. Стрелки вращают, плюс и минус приближают"></canvas>
+<button id="menu" aria-expanded="false" aria-controls="panel">Меню</button>
+<p id="hint" role="status">Леплю планету, в первый раз это секунд десять</p>
+<div id="tip" hidden></div>
+<button id="goal" hidden><b id="who"></b><span class="dim" id="score"></span><span class="dim" id="rule" hidden></span></button>
+<button id="do">Вмешаться</button>
+<div id="title" aria-hidden="true"></div>
+<div id="fork" role="group" aria-labelledby="ask" hidden><p id="ask">Мир на перепутье и ждёт, что ты выберешь</p><div><button class="main" id="cross">Посмотреть</button><button class="link" id="later">Решу потом</button></div></div>
+<div id="fates" hidden><h1 id="lead"></h1><button class="link" data-tab="small">Мелкие инструменты</button><div id="deck"></div></div>
+<main id="panel" hidden>
+  <section id="home" hidden><div id="star"></div>
+    <button class="big" id="big">Вмешаться</button><button class="big" data-tab="people">Жители</button><button class="big" data-tab="past">История</button><button class="big" id="cinema" aria-pressed="false">Кино</button><button class="big" id="whole">Вся планета</button><button class="big" data-tab="how">О мире</button></section>
+  <section id="small" hidden><h2>Мелкие инструменты</h2>
+    <details name="act"><summary class="big">Подарить часть тела<small>Одному существу. Его дети её унаследуют</small></summary><div id="gifts"></div></details>
+    <button class="big" id="pair">Скрестить двоих<small>Выйдет вид, какого ещё не было</small></button>
+    <details name="act"><summary class="big">Закон на час<small>Мир перестроится под новые правила</small></summary><div id="laws"></div></details>
+    <button class="big" data-tab="lab">Написать программу<small>И выпустить её на планету</small></button><button class="big" id="meteor">Бросить метеорит</button><button class="big" id="drought">Наслать засуху</button><button class="big" id="fast" aria-pressed="false">Ускорить время</button></section>
+  <section id="away" hidden><div id="freak"></div><h2>Пока тебя не было</h2><ul id="missed"></ul><button class="main" id="go">Смотреть дальше</button></section>
+  <section id="people" hidden><h2>Жители</h2><div id="list"></div><p class="dim" id="sum"></p></section>
+  <section id="card" hidden></section>
+  <section id="past" hidden><h2>История</h2><canvas id="river" role="img" aria-label="Доли родов по времени, красным паразиты"></canvas><div class="axis" id="axis"></div><ul class="log" id="log"></ul></section>
+  <section id="lab" hidden><h2>Своя программа</h2><div id="stand"></div>
+    <label>Имя<input id="name" maxlength="24" autocomplete="off" placeholder="Например, Кодозавр"></label>
+    <div class="acts"><button class="link" id="luck">Изменить наугад</button></div>
+    <button class="main" id="release">Выпустить на планету</button>
+    <details id="craft"><summary>Изменить команды самому</summary><div class="acts" id="bases"></div><div class="code" id="code"></div><div id="edit"></div><div class="acts"><button class="link" id="more">Добавить команду</button><button class="link" id="less">Убрать команду</button></div></details>
+    <div id="mine"></div></section>
+  <section id="how" hidden><h2>О мире</h2>
+    <p>Каждое существо это программа. Она умеет одно: переписать себя рядом. Копии выходят с ошибками, места мало, слабые вымирают.</p>
+    <p>Планета это память, свёрнутая в шар. Тело существа вырастает из его кода, кольца на теле это сами команды.</p>
+    <p><b class="pest">Паразиты</b> потеряли код копирования и пользуются чужим. Их никто не писал, они появляются сами. Тонкая красная дуга ведёт к тому, чей код паразит сейчас исполняет.</p>
+    <p><b>Части тела</b> тоже записаны в коде и появляются от ошибок. Пасть, панцирь, шипы, замок, лист, парус, стая, сердце. Хищники завелись сами.</p>
+    <p><b>Главный род</b> выделен охрой, его имя слева сверху. Он сам охотится, растёт и отбирает у добычи части тела. Вымер или занял четверть планеты: история переходит к другому.</p>
+    <p><b>Большие события</b> меняют всю планету: лёд, раскол, потоп, пришельцы. Несколько раз в день мир предлагает три на выбор. Не ответишь, решит сам, поэтому ночью он тоже живёт.</p>
+    <p><b>Монстры</b> выходят из крупных ошибок: кусок кода удваивается, переезжает или достаётся от съеденного соседа. Так вырастают лишние головы, ноги и глаза.</p>
+    <p>Четверть планеты, обведённая тонкой линией, время от времени пересыхает и начинается заново с первого предка.</p>
+    <p>Нагрелся homebox: у программ засуха. Пропал интернет: зима.</p>
+    <p class="dim">Опыт придумал биолог Томас Рэй в 1991 году. Тащи планету, чтобы повернуть, крути колесо, чтобы спуститься, нажми на существо, чтобы идти за ним.</p></section>
+</main>
+<script type="module" src="/page.js"></script>
+</html>

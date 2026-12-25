@@ -1,0 +1,13 @@
+[Unit]
+Description=Живое состояние homebox для сайта
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/apps/livestatus/livestatus.py
+TimeoutStartSec=3min
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=120M
+MemorySwapMax=0
+NoNewPrivileges=true

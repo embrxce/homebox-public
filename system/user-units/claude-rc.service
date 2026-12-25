@@ -1,0 +1,12 @@
+[Unit]
+Description=Claude Code with Remote Control (homebox)
+After=network-online.target
+[Service]
+Type=forking
+WorkingDirectory=%h/homebox
+ExecStart=/usr/bin/tmux new-session -d -s cc -x 220 -y 50 "%h/.local/bin/claude --remote-control homebox"
+ExecStop=/usr/bin/tmux kill-session -t cc
+Restart=always
+RestartSec=30
+[Install]
+WantedBy=default.target

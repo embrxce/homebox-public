@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily Claude login check
+[Timer]
+OnCalendar=*-*-* 10:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target

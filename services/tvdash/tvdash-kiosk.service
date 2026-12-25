@@ -1,0 +1,43 @@
+# Запускает и останавливает tvdash-hotplug.service: пока телевизор не подключён, Chrome память не занимает.
+[Unit]
+Description=tvdash: дашборд на весь экран телевизора (cage + Chrome)
+Wants=tvdash.service
+After=tvdash.service systemd-user-sessions.service systemd-logind.service
+StartLimitIntervalSec=0
+
+[Service]
+User=tvkiosk
+# Своя сессия logind на tty7: cage получает экран без root, tty1 остаётся для обычного входа.
+PAMName=tvdash
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_SESSION_TYPE=wayland LIBSEAT_BACKEND=logind WLR_LIBINPUT_NO_DEVICES=1
+StateDirectory=tvdash-kiosk
+ExecStartPre=+/usr/bin/chvt 7
+ExecStartPre=/usr/bin/curl -sf -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8098/
+ExecStart=/usr/bin/cage -- /usr/bin/google-chrome --kiosk --incognito --ozone-platform=wayland \
+  --user-data-dir=/var/lib/tvdash-kiosk/chrome --password-store=basic --no-first-run --no-default-browser-check \
+  --disable-extensions --disable-sync --disable-component-update --disable-background-networking \
+  --disable-features=Translate --renderer-process-limit=1 http://127.0.0.1:8098/
+ExecStopPost=+/usr/bin/chvt 1
+# Chrome живёт в сессии logind, вне cgroup юнита: зависшие процессы systemd сам не убьёт.
+ExecStopPost=-/usr/bin/pkill -KILL -u tvkiosk chrome
+Restart=always
+RestartSec=5
+# cage 0.1.5 при остановке падает с SIGABRT (wl_display_terminate), это не сбой.
+SuccessExitStatus=SIGABRT
+# 1, а не 0: при 0 ядро всё равно отдаёт дамп в apport, и systemd считает остановку сбоем.
+LimitCORE=1
+# При нехватке памяти первым падает дашборд, а не DNS всего дома.
+# MemoryMax и CPUWeight здесь не действуют: PAM уносит процессы в сессию logind,
+# поэтому лимиты лежат в user-<uid>.slice.d/tvdash.conf (user-slice.conf, ставит install.sh).
+OOMScoreAdjust=900
+Nice=10
+IOSchedulingClass=best-effort
+# Не idle: на HDD холодный старт Chrome с idle зависал на пустой странице.
+IOSchedulingPriority=7

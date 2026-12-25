@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Допрос вещей</title>
+<style>
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+/* Бланк протокола: казённая зеленоватая бумага, вопросы синей ручкой, красный только у печати и у пойманных. */
+:root { color-scheme: light dark; --bg: #cfd9cf; --sheet: #e4ebe2; --ink: #17211b; --dim: #4a594f; --line: #a9b8ab; --pen: #1f3a9e; --red: #a81c1c; --ok: #1d5c37; }
+@media (prefers-color-scheme: dark) { :root { --bg: #16201b; --sheet: #1f2c25; --ink: #e3ebe4; --dim: #9fb1a5; --line: #3b4d42; --pen: #a9bcff; --red: #ff8d80; --ok: #8fd6a8; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 Sofia, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; padding: 18px 28px 12px; }
+h1 { font: 800 30px/1 Tight; margin: 0; } h2 { font: 700 27px/1.1 Tight; margin: 0 0 8px; } h3 { font: 700 21px/1.15 Tight; margin: 22px 0 4px; }
+#trouble { color: var(--red); font-weight: 700; } #trouble:empty { display: none; }
+.room { display: grid; grid-template-columns: 240px minmax(0, 860px); gap: 28px; padding: 0 28px 80px; align-items: start; }
+#things button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 14px; line-height: 1.25; }
+#things button:hover, #things button[aria-current=true] { background: var(--sheet); }
+#things b { display: block; font: 700 23px/1.1 Tight; } #things span { color: var(--dim); font-size: 15px; } #things em { font-style: normal; color: var(--red); }
+#things .add { color: var(--pen); margin-top: 8px; }
+.sheet { background: var(--sheet); padding: 22px 30px 30px; }
+nav { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+nav button { background: none; border: 0; padding: 8px 0; color: var(--dim); }
+nav button[aria-pressed=true] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px var(--ink); }
+.ask { display: flex; flex-wrap: wrap; gap: 2px 26px; margin-bottom: 14px; }
+.ask button, .link { background: none; border: 0; padding: 6px 0; color: var(--pen); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ask button:hover, .link:hover { text-decoration-thickness: 2px; }
+form { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 16px; align-items: end; }
+label { display: block; color: var(--dim); font-size: 15px; } form label { flex: 1 1 220px; } label input, label select { display: block; width: 100%; color: var(--ink); font-size: 17px; margin-top: 3px; }
+input, select { background: transparent; border: 0; border-bottom: 2px solid var(--ink); padding: 8px 2px; border-radius: 0; min-width: 0; } option { background: var(--sheet); }
+.go { background: var(--ink); color: var(--sheet); border: 0; padding: 10px 20px; }
+.q { color: var(--pen); font-weight: 700; margin: 18px 0 2px; }
+.a { font: 600 clamp(27px, 3.6vw, 38px)/1.12 Tight; margin: 0 0 12px; max-width: 32ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.quiet { color: var(--dim); max-width: 64ch; margin: 0 0 12px; }
+.calls { list-style: none; margin: 0 0 8px; padding: 0; }
+.calls li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 0 14px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.calls .n { font: 700 22px/1 Tight; text-align: right; } .calls .h { overflow-wrap: anywhere; } .calls small { display: block; color: var(--dim); font-size: 15px; }
+.calls .bad small b { color: var(--red); } .calls .link { padding: 0; }
+.stamp { display: inline-block; font: 800 clamp(40px, 6vw, 62px)/1 Tight; text-transform: uppercase; letter-spacing: .03em; padding: 8px 18px 6px; border: 5px solid; transform: rotate(-3deg); margin: 10px 0 18px 4px; }
+.lie { color: var(--red); } .clean { color: var(--ok); } .odd, .mute, .off { color: var(--dim); }
+.case { padding: 18px 0; border-top: 1px solid var(--line); } .case:first-of-type { border: 0; padding-top: 0; }
+.count { font: 800 76px/1 Tight; }
+.err { color: var(--red); font-weight: 700; flex-basis: 100%; margin: 0; } .err:empty { display: none; }
+dialog { background: var(--sheet); color: var(--ink); border: 3px solid var(--ink); padding: 24px 28px; width: min(480px, calc(100vw - 32px)); } dialog::backdrop { background: #0009; }
+dialog h2, dialog p { overflow-wrap: anywhere; } dialog .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; } dialog .row .link { margin-left: auto; }
+@media (max-width: 820px) {
+  header { padding: 14px 16px 10px; } .room { grid-template-columns: minmax(0, 1fr); padding: 0 0 60px; gap: 8px; }
+  #things { display: flex; overflow-x: auto; padding: 0 4px; } #things button { flex: 0 0 auto; width: auto; max-width: 230px; } #things .add { margin: 0; }
+  .sheet { padding: 14px 16px 28px; } .calls li { grid-template-columns: 44px minmax(0, 1fr); } .calls li > :nth-child(3) { grid-column: 2; justify-self: start; padding: 4px 0; } nav { gap: 0 18px; }
+}
+</style>
+<header><h1>Допрос вещей</h1><div id="trouble" role="alert"></div></header>
+<div class="room"><div id="things" aria-label="Вещи"></div><main class="sheet" id="main"><p class="quiet">Открываю журнал</p></main></div>
+<dialog id="dlg" aria-labelledby="dlgh"></dialog>
+<script>
+const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg')
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(k => k != null && k !== false && k !== '')); return e }
+const parse = async r => { let j = {}; try { j = await r.json() } catch {} if (!r.ok) throw Error(j.error || 'homebox не справился, код ' + r.status); return j }
+const down = () => { throw Error('homebox не ответил. Проверь, включён ли Tailscale') }
+const get = (u, p = {}) => fetch(u + '?' + new URLSearchParams(p)).catch(down).then(parse)
+const post = (u, b) => fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Dopros': '1'}, body: JSON.stringify(b)}).catch(down).then(parse)
+const TZ = {}, hm = {...TZ, hour: '2-digit', minute: '2-digit'}
+const when = t => new Date(t * 1000).toLocaleString('ru', Date.now() / 1000 - t < 72000 ? hm : {...hm, day: 'numeric', month: 'long'})
+const TABS = {ask: 'Допрос', lie: 'Детектор лжи', raid: 'Обыск приложения', shut: 'Намордник'}
+let S, dev, tab = 'ask', talk = [], turn = 0
+const thing = () => S.devices.find(d => d.id === dev)
+
+// Кнопка, которая ждёт ответа сервера и пишет ошибку рядом
+function act(text, cls, job, err) {
+  const b = el('button', {className: cls, type: 'button'}, text)
+  b.onclick = async () => { b.disabled = true; if (err) err.textContent = ''; try { await job() } catch (e) { err ? err.textContent = e.message : $('#trouble').textContent = e.message } b.disabled = false }
+  return b
+}
+function form(fields, button, job) {
+  const err = el('p', {className: 'err', role: 'alert'}), b = el('button', {className: 'go'}, button), f = el('form', {}, fields, b, err)
+  f.onsubmit = async e => { e.preventDefault(); b.disabled = true; err.textContent = ''; try { await job() } catch (x) { err.textContent = x.message } b.disabled = false }
+  return f
+}
+
+function calls(rows, after) {
+  if (!rows?.length) return null
+  const list = el('ul', {className: 'calls'}), one = r => {
+    const state = r.shut ? 'в наморднике' : r.listed ? 'заблокирован списком AdGuard' : ''
+    return el('li', {className: r.bad ? 'bad' : ''}, el('span', {className: 'n'}, r.n.toLocaleString('ru')),
+      el('div', {className: 'h'}, r.host, el('small', {}, r.owner && r.owner + ', ', el('b', {}, r.label), ', последний раз ' + when(r.last), state && ', ' + state)),
+      r.shut || r.listed ? el('span') : el('button', {className: 'link', onclick: () => shut(r, after)}, 'Заткнуть'))
+  }
+  list.append(...rows.slice(0, 12).map(one))
+  if (rows.length > 12) { const more = el('li', {}, el('span'), el('button', {className: 'link', onclick: () => more.replaceWith(...rows.slice(12).map(one))}, 'Показать ещё ' + (rows.length - 12))); list.append(more) }
+  return list
+}
+
+function shut(r, after) {
+  const err = el('p', {className: 'err', role: 'alert'})
+  const put = (text, hours, cls) => act(text, cls, async () => { await post('/api/muzzle', {dev, host: r.host, hours}); r.shut = true; dlg.close(); after ? after() : draw() }, err)
+  dlg.replaceChildren(el('h2', {id: 'dlgh'}, 'Заткнуть ' + r.host + '?'),
+    el('p', {}, `${thing().name} больше не сможет найти этот адрес и всё, что внутри него. Остальных устройств в квартире это не касается.`),
+    r.bad ? null : el('p', {}, el('b', {}, 'Осторожно: '), 'это не похоже на слежку, у вещи может что-то сломаться. Начни с часа.'),
+    el('div', {className: 'row'}, put('На час', 1, 'go'), put('На сутки', 24, 'go'), put('Пока не сниму', 0, 'go'), el('button', {className: 'link', onclick: () => dlg.close()}, 'Не надо')), err)
+  dlg.showModal()
+}
+
+const views = {
+  async ask() {
+    const box = el('div', {ariaLive: 'polite'}), my = ++turn
+    const show = () => box.replaceChildren(...talk.map(t => el('div', {}, el('p', {className: 'q'}, t.q), t.a ? [el('p', {className: 'a'}, t.a.say), t.a.note && el('p', {className: 'quiet'}, t.a.note), calls(t.a.rows, show)] : el('p', {className: 'quiet'}, t.err || 'Думает'))))
+    const put = async (q, p) => { const t = {q}; talk = [t, ...talk].slice(0, 6); show(); try { t.a = await get('/api/ask', {dev, ...p}) } catch (e) { t.err = e.message } if (my === turn) show() }
+    const word = el('input', {placeholder: 'yandex, реклама, youtube.com', maxLength: 60})
+    main.append(el('div', {className: 'ask'}, Object.entries(S.questions).map(([k, q]) => el('button', {onclick: () => put(q, {q: k})}, q))),
+      form([el('label', {}, 'Ты говоришь с…', word)], 'Спросить', async () => { if (word.value.trim()) await put(`Ты говоришь с «${word.value.trim()}»?`, {word: word.value}) }), box)
+    talk.length ? show() : put(S.questions.today, {q: 'today'})
+  },
+  async lie() {
+    const my = ++turn, list = await get('/api/trials', {dev}); if (my !== turn) return
+    const tv = thing().kind === 'телевизор'
+    const claim = el('input', {maxLength: 120, value: tv ? 'Сбор данных о просмотре выключен' : 'Сбор данных выключен'}), time = el('select', {}, [[15, '15 минут'], [180, '3 часа'], [1440, 'Сутки']].map(([v, t]) => el('option', {value: v}, t)))
+    if (!list.some(x => x.live)) main.append(el('p', {className: 'quiet'}, 'Выключи в настройках вещи сбор данных и рекламу, запиши, что она обещает, и пользуйся ею как обычно. homebox послушает и скажет, держит ли она слово.'),
+      tv && el('p', {className: 'quiet'}, 'У LG настройка называлась «Collection of watching info». В 2013 году исследователь выключил её, а телевизор всё равно продолжил отчитываться.'),
+      form([el('label', {}, 'Что обещает', claim), el('label', {}, 'Сколько слушать', time)], 'Начать проверку', async () => { await post('/api/trial', {dev, claim: claim.value, minutes: +time.value}); draw() }))
+    main.append(...list.map(x => el('section', {className: 'case'}, el('h2', {}, '«' + x.claim + '»'), el('p', {className: 'quiet'}, x.live ? `Слушаю до ${when(x.end)}. Пока так:` : `${when(x.start)}, проверка до ${when(x.end)}`),
+      el('div', {className: 'stamp ' + x.code}, x.title), el('p', {}, x.why),
+      x.rate && el('p', {}, `Звонков рекламе и слежке: до проверки ${x.rate[0].toLocaleString('ru')} в час, во время проверки ${x.rate[1].toLocaleString('ru')} в час.`),
+      calls(x.rows), x.code === 'lie' && el('p', {className: 'quiet'}, 'Запрос адреса показывает, что вещь пыталась связаться. Что именно она отправила, по журналу не видно.'), x.live && act('Закончить сейчас', 'link', async () => { await post('/api/trial/stop', {id: x.id}); draw() }))))
+  },
+  async raid() {
+    const my = ++turn, list = await get('/api/raids', {dev}); if (my !== turn) return
+    const live = list.find(x => x.live), app = el('input', {maxLength: 40, placeholder: 'Например, Калькулятор'})
+    if (live) {
+      const n = el('span', {className: 'count'}), step = () => { if (!n.isConnected && n.dataset.on) return clearInterval(id); n.dataset.on = 1; n.textContent = Math.max(0, Math.ceil(live.end - Date.now() / 1000)) }, id = setInterval(step, 500)
+      main.append(el('h2', {}, 'Идёт обыск: ' + live.app), el('p', {}, 'Открой приложение и понажимай всё подряд.'), n); step()
+    } else main.append(el('p', {className: 'quiet'}, 'Закрой приложение, на секунду включи и выключи режим полёта, чтобы телефон забыл старые адреса. Потом нажми «Начать» и открой приложение. Через две минуты будет список, кому оно звонит.'),
+      form([el('label', {}, 'Какое приложение', app)], 'Начать обыск', async () => { await post('/api/raid', {dev, app: app.value}); draw() }))
+    main.append(...list.map(x => el('section', {className: 'case'}, !x.live && [el('h2', {}, x.app), el('p', {className: 'quiet'}, when(x.start))],
+      el('p', {className: 'a'}, x.rows.length ? `Адресов: ${x.rows.length}, из них реклама и слежка: ${x.bad}.` : x.live ? 'Пока тихо.' : 'Ни одного нового адреса.'),
+      !x.rows.length && !x.live && el('p', {className: 'quiet'}, 'Приложение работает без сети, помнит адреса с прошлого раза или ходит мимо homebox через VPN или «Частный DNS».'),
+      calls(x.rows), x.noise.length > 0 && el('details', {}, el('summary', {}, `Звучали и без него: ${x.noise.length}` + (x.noise.some(r => r.bad) ? `, реклама и слежка: ${x.noise.filter(r => r.bad).length}` : "")), calls(x.noise)))))
+  },
+  async shut() {
+    const my = ++turn, list = await get('/api/muzzles', {dev}); if (my !== turn) return
+    main.append(el('h2', {}, list.length ? 'Кому нельзя позвонить' : 'Намордников нет'),
+      el('p', {className: 'quiet'}, list.length ? 'Действует только на эту вещь.' : 'Найди подозрительный адрес в допросе, детекторе лжи или обыске и нажми «Заткнуть». Снять можно здесь в любой момент.'),
+      list.length > 0 && el('ul', {className: 'calls'}, list.map(m => el('li', {}, el('span', {className: 'n'}, m.tries), el('div', {className: 'h'}, m.host, el('small', {}, (m.owner && m.owner + ', ') + m.label + (m.until ? ', до ' + when(m.until) : ', пока не снимешь') + (m.tries ? ', последняя попытка ' + when(m.last) : ', попыток пока нет'))),
+        act('Вернуть голос', 'link', async () => { await post('/api/unmuzzle', {id: m.id}); draw() })))),
+      list.length > 0 && el('p', {className: 'quiet'}, 'Число слева: сколько раз вещь упёрлась в намордник.'))
+  },
+}
+
+function adding() {
+  ++turn; dev = null
+  const ip = el('select', {}, S.others.map(x => el('option', {value: x}, x))), name = el('input', {maxLength: 40, placeholder: 'Телевизор LG'}), kind = el('select', {}, Object.entries(S.types).map(([v, t]) => el('option', {value: v}, t)))
+  main.replaceChildren(el('h2', {}, 'Кого допрашиваем?'), el('p', {className: 'quiet'}, 'Отмечай только свои вещи. Кому звонят остальные устройства в квартире, homebox не записывает и не показывает.'),
+    S.others.length ? form([el('label', {}, 'Адрес в сети', ip), el('label', {}, 'Имя', name), el('label', {}, 'Что это', kind)], 'Допросить', async () => { const r = await post('/api/device', {ip: ip.value, name: name.value, kind: kind.value}); await load(); pick(r.id) })
+      : el('p', {}, 'Сейчас в сети нет неотмеченных устройств. Включи вещь и подожди минуту.'),
+    el('p', {className: 'quiet'}, 'Адрес вещи есть в её настройках сети. За последние сутки журнал подтянется сам.'))
+  side()
+}
+
+function side() {
+  $('#trouble').textContent = S.trouble
+  $('#things').replaceChildren(...S.devices.map(d => { const b = el('button', {onclick: () => pick(d.id)}, el('b', {}, d.name), el('span', {}, d.live ? 'в сети' : d.last ? 'пропал сигнал ' + when(d.last) : 'не в сети', d.bad > 0 && [', ', el('em', {}, 'слежка и реклама: ' + d.bad)])); b.setAttribute('aria-current', d.id === dev); return b }),
+    el('button', {className: 'add', onclick: adding}, 'Добавить вещь'))
+}
+function pick(id) { dev = id; talk = []; side(); draw() }
+async function draw() {
+  const d = thing(); if (!d) return adding()
+  const nav = el('nav', {ariaLabel: 'Что делаем'}, Object.entries(TABS).map(([k, t]) => { const b = el('button', {onclick: () => { tab = k; draw() }}, t); b.setAttribute('aria-pressed', k === tab); return b }))
+  main.replaceChildren(nav)
+  try { await views[tab]() } catch (e) { main.append(el('p', {className: 'err'}, e.message)) }
+  if (tab === 'ask' || main.querySelector('.forget')) return
+  const err = el('p', {className: 'err', role: 'alert'})
+  if (tab === 'shut') main.append(el('button', {className: 'link forget', onclick: () => { dlg.replaceChildren(el('h2', {id: 'dlgh'}, `Забыть «${d.name}»?`), el('p', {}, 'Сотрутся все записи о ней, намордники снимутся. Вернуть записи нельзя.'), el('div', {className: 'row'}, act('Стереть', 'go', async () => { await post('/api/forget', {dev}); dlg.close(); dev = null; await load(); dev = S.devices[0]?.id; side(); draw() }, err), el('button', {className: 'link', onclick: () => dlg.close()}, 'Не надо')), err); dlg.showModal() }}, 'Забыть эту вещь'))
+}
+async function load() { S = await get('/api/state') }
+async function tick() {
+  try { await load(); side(); if (main.querySelector('.count')) draw() } catch (e) { $('#trouble').textContent = e.message }
+}
+load().then(() => { dev = S.devices[0]?.id; side(); draw() }).catch(e => main.replaceChildren(el('p', {className: 'err'}, e.message)))
+setInterval(tick, 5000)
+</script>
+</html>

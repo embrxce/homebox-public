@@ -1,0 +1,14 @@
+[Unit]
+Description=Охота на недооценённое железо
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/apps/hunt/hunt.py
+# Первый запуск читает прошлые торги, а сообщение может ждать конца матча до четырёх часов.
+TimeoutStartSec=6h
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=700M
+MemorySwapMax=0
+NoNewPrivileges=true

@@ -1,0 +1,13 @@
+[Unit]
+Description=Поиск по файлам: обновить индекс
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/apps/find/venv/bin/python %h/apps/find/find.py index
+TimeoutStartSec=8h
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=800M
+MemorySwapMax=0
+NoNewPrivileges=true

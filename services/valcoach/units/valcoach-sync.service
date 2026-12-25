@@ -1,0 +1,19 @@
+[Unit]
+Description=valcoach: новые матчи Valorant и разбор
+Wants=network-online.target
+After=network-online.target
+# Пока настройка не сделана, служба молча пропускается.
+ConditionPathExists=/home/claude/.config/valcoach/config.json
+
+[Service]
+Type=oneshot
+User=claude
+ExecStart=/usr/bin/python3 /home/claude/valcoach/valcoach.py sync
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=250M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/claude/.local/share/valcoach
+PrivateTmp=true

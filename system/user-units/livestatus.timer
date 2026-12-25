@@ -1,0 +1,9 @@
+[Unit]
+Description=Состояние для сайта каждые 10 минут
+
+[Timer]
+OnCalendar=*:2/10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

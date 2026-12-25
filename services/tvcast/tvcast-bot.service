@@ -1,0 +1,16 @@
+[Unit]
+Description=tvcast Telegram-бот
+After=network-online.target tvcast.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=claude
+# Токен и ID владельца: /home/claude/.config/tvcast/bot.json (600), не в git.
+ExecStart=/usr/bin/python3 /home/claude/homebox/services/tvcast/tgbot.py
+Restart=always
+RestartSec=10
+MemoryMax=100M
+
+[Install]
+WantedBy=multi-user.target

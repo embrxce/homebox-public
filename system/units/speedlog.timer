@@ -1,0 +1,7 @@
+[Unit]
+Description=speed test 3x per night
+[Timer]
+OnCalendar=*-*-* 01,04,07:15:00
+Persistent=true
+[Install]
+WantedBy=timers.target

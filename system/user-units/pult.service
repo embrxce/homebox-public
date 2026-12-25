@@ -1,0 +1,17 @@
+[Unit]
+Description=Пульт homebox в Telegram
+
+[Service]
+# Токен и владелец: ~/.config/homebox-notify/bot.json (600), не в git. Входящих портов нет.
+ExecStart=/usr/bin/python3 %h/apps/pult/pult.py
+Restart=always
+RestartSec=20
+# Сам пульт занимает около 30 МБ, остальное нужно yt-dlp и ffmpeg, пока качается видео.
+MemoryMax=400M
+MemorySwapMax=0
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

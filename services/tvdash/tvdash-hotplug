@@ -1,0 +1,8 @@
+#!/bin/sh
+# Вызывается при загрузке и на каждое событие HDMI (udev). Пауза гасит дребезг:
+# udev делает restart, поэтому решение принимается через 3 с после последнего события.
+sleep 3
+if grep -qx connected /sys/class/drm/card*-HDMI*/status /sys/class/drm/card*-DP*/status 2>/dev/null; then
+  exec systemctl --no-block start tvdash-kiosk.service
+fi
+exec systemctl --no-block stop tvdash-kiosk.service

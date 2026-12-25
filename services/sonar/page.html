@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сонар</title>
+<style>
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+2212; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+2212; }
+/* Судовой эхолот писал тёмной искрой по серой бумаге: время вбок, глубина вниз. Здесь вместо дна комната. */
+:root { --paper: #c3cdc9; --ink: #1b2422; --dim: #46534f; --rule: #a3b0ab; --pen: #a3271c; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); color: var(--ink); font: 17px/1.45 Sofia, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 40px; padding: 20px 28px 16px; }
+#far { font: 800 clamp(64px, 11vw, 150px)/.8 Tight; min-width: 3.1ch; }
+#far.none { color: var(--dim); font-size: clamp(40px, 6vw, 84px); line-height: 1; }
+#say { flex: 1 1 260px; max-width: 52ch; margin: 0; }
+button { font: 700 22px/1 Tight; color: var(--paper); background: var(--ink); border: 0; padding: 14px 22px; cursor: pointer; min-width: 9ch; }
+#keys { margin-left: auto; }
+#test { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+#test:hover { background: var(--rule); }
+button:hover { background: #000; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
+#strip { position: relative; min-height: 260px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 32px; padding: 10px 28px 14px; color: var(--dim); font-size: 15px; }
+footer p { margin: 0; max-width: 80ch; }
+</style>
+<header>
+  <div id="far" class="none" role="status">Выключен</div>
+  <p id="say">Подключаюсь к homebox.</p>
+  <div id="keys"><button id="test" disabled>Замер</button> <button id="go" disabled>Включить</button></div>
+</header>
+<div id="strip"><canvas id="c" aria-label="Лента: по горизонтали время, по вертикали расстояние от ноута, тёмное это движение"></canvas></div>
+<footer>
+  <p>Вниз расстояние от ноута, вправо время. Чем темнее след, тем сильнее движение. Направления один микрофон не знает.</p>
+  <p id="last"></p>
+</footer>
+<script>
+const $ = id => document.getElementById(id), cv = $("c"), g = cv.getContext("2d"), ink = document.createElement("canvas");
+const SPAN = 600;                                   // столбцов на ленте, около минуты
+const RATE = 48000 / 1536 / 3;
+let cols = [], near = .25, far = 4.5, state = "off", seen = null, dirty = true;
+const metres = m => m.toFixed(1).replace(".", ",") + " м";
+
+function say(big, text, none) { $("far").textContent = big; $("far").className = none ? "none" : ""; $("say").textContent = text; }
+
+function show(s) {
+  state = s.state;
+  const busy = ["live", "tuning", "test"].includes(state);
+  $("go").disabled = false; $("test").disabled = busy;
+  $("go").textContent = busy ? "Выключить" : "Включить";
+  clearInterval(clock);
+  if (state == "test") {
+    const till = Date.now() + s.left * 1000, tick = () => say(s.do, `Замер. Осталось около ${Math.max(0, Math.round((till - Date.now()) / 1000))} с.`, true);
+    tick(); clock = setInterval(tick, 1000);
+  }
+  if (state == "tested") say("Готово", "Замер лежит на homebox. Напиши Claude, что сделал его, и слышал ли трещотку или писк.", true);
+  if (s.near) { near = s.near; far = s.far; }
+  if (state == "off") say("Выключен", "Тон не играет, микрофон не слушает. Страницу закроешь, и сонар сам выключится через 15 секунд.", true);
+  if (state == "tuning") say("Настройка", "Три секунды постой спокойно: сонар запоминает неподвижную комнату.", true);
+  if (state == "live") say("Тихо", "Слушаю комнату. Звук не записывается.", true);
+  if (state == "error") say("Не вышло", s.text, true);
+}
+
+let es, clock;
+function connect() {
+  es = new EventSource("/api/stream");
+  es.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.state) return show(d);
+    cols.push([Uint8Array.from(atob(d.c), x => x.charCodeAt(0)), d.m]);
+    if (cols.length > SPAN) cols.shift();
+    dirty = true;
+    if (d.m) { seen = Date.now(); say(metres(d.m), "Движение на этом расстоянии от ноута.", false); }
+    else if (seen && Date.now() - seen > 1200 || !seen) say("Тихо", "Слушаю комнату. Звук не записывается.", true);
+  };
+  es.onerror = () => { $("go").disabled = $("test").disabled = true; say("Нет связи", "homebox не отвечает. Пробую снова сам.", true);
+    if (es.readyState == 2) setTimeout(connect, 5000); };
+}
+connect();
+
+async function ask(path) {
+  $("go").disabled = $("test").disabled = true;
+  try { await fetch(path, { method: "POST", headers: { "X-Sonar": "1" } }); }
+  catch { say("Нет связи", "homebox не отвечает.", true); }
+  $("go").disabled = false;
+}
+$("go").onclick = () => ask($("go").textContent == "Выключить" ? "/api/off" : "/api/on");
+$("test").onclick = () => ask("/api/test");
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (seen) { const s = Math.round((Date.now() - seen) / 1000); $("last").textContent = s < 3 ? "Движение сейчас" : "Последнее движение: " + (s < 90 ? s + " с назад" : Math.round(s / 60) + " мин назад"); }
+  const r = devicePixelRatio, w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+  if (cv.width != w || cv.height != h) { cv.width = w; cv.height = h; dirty = true; }
+  if (!dirty) return;
+  dirty = false;
+  g.clearRect(0, 0, w, h);
+  const scale = 58 * r, plot = w - scale, cw = plot / SPAN, y = m => (m - near) / (far - near) * h;
+  g.fillStyle = "#a3b0ab";
+  for (let s = 10; s < SPAN / RATE; s += 10) g.fillRect(Math.round(plot - s * RATE * cw), 0, r, h);
+  g.font = `700 ${19 * r}px Tight`; g.textBaseline = "middle";
+  for (let m = 1; m < far; m++) { g.fillStyle = "#a3b0ab"; g.fillRect(0, Math.round(y(m)), plot, r); g.fillStyle = "#1b2422"; g.fillText(m + " м", plot + 12 * r, y(m)); }
+  const x0 = plot - cols.length * cw;
+  if (cols.length) {
+    const rows = cols[0][0].length, img = new ImageData(cols.length, rows);
+    cols.forEach(([c], i) => {
+      for (let j = 0; j < rows; j++) {
+        const at = (j * cols.length + i) * 4, v = (c[j] - 40) / 140;      // от 8 дБ над обычным шумом
+        img.data[at] = 20; img.data[at + 1] = 28; img.data[at + 2] = 26; img.data[at + 3] = Math.max(0, Math.min(1, v)) * 255;
+      }
+    });
+    ink.width = cols.length; ink.height = rows;
+    ink.getContext("2d").putImageData(img, 0, 0);
+    g.drawImage(ink, x0, 0, cols.length * cw, h);
+  }
+  g.fillStyle = "#a3271c";
+  cols.forEach(([, m], i) => { if (m) g.fillRect(x0 + i * cw, y(m) - 1.5 * r, Math.ceil(cw), 3 * r); });
+  g.fillStyle = "#1b2422"; g.fillRect(plot, 0, 2 * r, h);
+}
+draw();
+</script>
+</html>

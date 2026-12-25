@@ -1,0 +1,26 @@
+#!/bin/bash
+# notify "title" "message" [priority 1-5]
+# Sends to the owner's Telegram (a bot used only for alerts) and to ntfy. Works if either one got the message.
+# Secrets are read from files and passed to curl on stdin, so they never show up in ps or in the log.
+set -uo pipefail
+title=$1 text=$2 prio=${3:-3}
+bot=${BOT_JSON:-/home/claude/.config/homebox-notify/bot.json}
+topic_file=${TOPIC_FILE:-/etc/homebox-ntfy-topic}
+sent=1
+
+if [ -r "$bot" ] && read -r token owner < <(jq -r 'select(.token and .owner) | "\(.token) \(.owner)"' "$bot" 2>/dev/null); then
+  case $prio in 5) mark="🚨 " ;; 4) mark="⚠️ " ;; *) mark="" ;; esac
+  quiet=false; [ "$prio" -le 2 ] && quiet=true
+  jq -nc --arg chat "$owner" --arg t "$mark$title"$'\n'"$text" --argjson q "$quiet" \
+      '{chat_id: $chat, text: $t[0:4000], disable_notification: $q, link_preview_options: {is_disabled: true}}' \
+    | curl -q -fsS -m 15 -o /dev/null -H 'Content-Type: application/json' --data-binary @- \
+        -K <(printf 'url = "%s/bot%s/sendMessage"\n' "${TG_API:-https://api.telegram.org}" "$token") 2>/dev/null && sent=0
+  [ "$sent" = 0 ] || echo "notify: Telegram did not take the message" >&2
+fi
+
+if [ -r "$topic_file" ]; then
+  printf '%s' "$text" | curl -q -fsS -m 15 -o /dev/null -H "Title: $title" -H "Priority: $prio" --data-binary @- \
+    -K <(printf 'url = "%s/%s"\n' "${NTFY_API:-https://ntfy.sh}" "$(cat "$topic_file")") 2>/dev/null && sent=0
+fi
+[ "$sent" = 0 ] || echo "notify: nothing was delivered" >&2
+exit "$sent"

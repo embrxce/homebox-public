@@ -1,0 +1,24 @@
+[Unit]
+Description=Сонар: движение в комнате по отражениям тихого тона, страница :8104, только Tailscale
+
+[Service]
+User=claude
+SupplementaryGroups=audio
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/home/claude/apps/sonar/venv/bin/python /home/claude/apps/sonar/sonar.py web
+Restart=always
+RestartSec=10
+# DNS всей квартиры важнее сонара.
+Nice=5
+MemoryMax=200M
+MemorySwapMax=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+# Сюда кладёт полосу 16-22 кГц кнопка «Замер».
+StateDirectory=sonar
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

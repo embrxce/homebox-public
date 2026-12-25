@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Чем ты дышишь</title>
+<style>
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+/* Две створки одного окна. Точек в створке столько, сколько микрограммов пыли в кубометре. */
+:root { color-scheme: light dark; --wall: #d3dadd; --ink: #16262e; --dim: #4c5f68; --sky: #b4c9d3; --in: #e9ecea; --soot: #2b2f31; --line: #9fb0b8; --street: #0f6aa0; --room: #b4530a; }
+@media (prefers-color-scheme: dark) { :root { --wall: #141d22; --ink: #e3ebee; --dim: #9fb0b8; --sky: #24394a; --in: #2b2c28; --soot: #d5cdbd; --line: #42545d; --street: #4a9fcc; --room: #d9772b; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--wall); color: var(--ink); font: 17px/1.45 Sofia, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font: 800 clamp(46px, 8vw, 96px)/.92 Tight; margin: 0 0 10px; text-wrap: balance; }
+#why { font-size: 20px; margin: 0 0 24px; max-width: 60ch; }
+.window { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: var(--ink); border: 12px solid var(--ink); }
+.pane { position: relative; min-height: 330px; padding: 18px 20px; overflow: hidden; }
+.pane.out { background: var(--sky); } .pane.in { background: var(--in); }
+.pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pane > :not(canvas) { position: relative; }
+.pane h2 { font: 700 26px/1 Tight; margin: 0; }
+.num { font: 800 92px/1 Tight; margin: 6px 0 0; }
+.tag { padding: 2px 0; margin: 0; }
+.pane h2, .pane .num, .pane .tag, .pane form { width: fit-content; }
+form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+label { flex-basis: 100%; }
+input, button { font: inherit; color: inherit; border: 2px solid var(--ink); border-radius: 0; padding: 8px 12px; min-height: 44px; }
+input { width: 96px; background: transparent; }
+button { background: var(--ink); color: var(--wall); cursor: pointer; }
+button:hover { text-decoration: underline; } button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid var(--street); outline-offset: 2px; }
+.note { color: var(--dim); margin: 12px 0 36px; max-width: 70ch; }
+h3 { font: 700 30px/1.1 Tight; margin: 0 0 6px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--dim); margin: 0 0 6px; }
+.key i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--street); vertical-align: middle; margin-right: 7px; }
+.key i.f { border-top-style: dashed; } .key i.t { border-top: 1px solid var(--ink); } .key i.r { border-top-color: var(--room); }
+#plot { position: relative; } svg { display: block; width: 100%; height: 260px; touch-action: pan-y; }
+svg text { fill: var(--dim); font: 14px Sofia, sans-serif; }
+#tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: var(--wall); padding: 5px 10px; white-space: nowrap; font-size: 15px; }
+details { margin: 8px 0 40px; color: var(--dim); } summary { cursor: pointer; padding: 8px 0; }
+table { border-collapse: collapse; } td, th { text-align: left; font-weight: 400; padding: 3px 28px 3px 0; border-top: 1px solid var(--line); }
+#shook { font-size: 19px; min-height: 28px; max-width: 60ch; margin: 12px 0 0; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) { main { padding: 20px 14px 48px; } .window { gap: 8px; border-width: 8px; } .pane { padding: 12px; min-height: 290px; } .num { font-size: 68px; } }
+</style>
+<main>
+  <h1 id="title" aria-live="polite">Смотрю на воздух</h1>
+  <p id="why">Секунду.</p>
+  <section class="window" aria-label="Пыль за окном и в комнате">
+    <div class="pane out"><canvas id="dots-out" aria-hidden="true"></canvas><h2>За окном</h2><p class="num" id="out">…</p><p class="tag" id="out-tag"></p></div>
+    <div class="pane in"><canvas id="dots-in" aria-hidden="true"></canvas><h2>В комнате</h2><p class="num" id="in" hidden></p><p class="tag" id="in-tag" hidden></p><p class="tag" id="climate" hidden></p>
+      <form id="room"><label for="pm">Число PM2.5 с экрана очистителя</label><input id="pm" type="number" inputmode="numeric" min="0" max="999" required><button>Сравнить</button></form></div>
+  </section>
+  <p class="note"><span id="source"></span> Одна точка в окне это один микрограмм пыли PM2.5 в кубометре воздуха.</p>
+  <section id="chart" hidden>
+    <h3>Сутки назад и сутки вперёд</h3>
+    <p class="key"><span><i></i>за окном</span><span><i class="f"></i>за окном, прогноз</span><span><i class="t"></i>35, выше окно лучше закрыть</span><span id="key-room" hidden><i class="r"></i>в комнате</span></p>
+    <div id="plot"><svg id="svg" role="img" aria-label="PM2.5 по часам, те же числа в таблице ниже"></svg><div id="tip" hidden></div></div>
+    <details><summary>Прогноз таблицей</summary><table><thead><tr><th>Час</th><th>PM2.5</th></tr></thead><tbody id="rows"></tbody></table></details>
+  </section>
+  <h3>Тряхнуло или показалось?</h3>
+  <button id="ask">Проверить землетрясение</button>
+  <p id="shook" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id), N = 'http://www.w3.org/2000/svg'
+const hhmm = t => new Date(t * 1000).toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'})
+const node = (tag, a, text) => { const e = document.createElementNS(N, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e }
+let last = null
+
+function dots(id, pm) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1, g = c.getContext('2d')
+  c.width = w * r; c.height = h * r; g.scale(r, r); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--soot')
+  // Ряд Холтона: точки ложатся ровно и не прыгают при обновлении.
+  const halton = (i, b) => { let f = 1, x = 0; while (i) { f /= b; x += f * (i % b); i = Math.floor(i / b) } return x }
+  // Под подписи точки не ставим: их должно быть видно ровно столько, сколько пыли.
+  const o = c.getBoundingClientRect(), busy = [...c.parentNode.children].filter(e => e !== c && !e.hidden).map(e => e.getBoundingClientRect())
+  for (let i = 1, left = Math.round(pm || 0); left > 0 && i < 20000; i++) {
+    const x = 4 + halton(i, 2) * (w - 8), y = 4 + halton(i, 3) * (h - 8)
+    if (busy.some(b => x > b.left - o.left - 4 && x < b.right - o.left + 4 && y > b.top - o.top - 4 && y < b.bottom - o.top + 4)) continue
+    g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); left--
+  }
+}
+
+function chart(d) {
+  const s = $('svg'), W = s.clientWidth || $('plot').clientWidth, H = 260, L = 38, B = 26, T = 22, R = 10, now = d.now, from = now - 86400, to = now + 86400
+  const past = d.history.street, room = d.history.room, next = [[now, d.street.pm], ...d.ahead]
+  const top = Math.max(50, ...past.map(p => p[1]), ...next.map(p => p[1]), ...room.map(p => p[1])) * 1.1
+  const x = t => L + (t - from) / (to - from) * (W - L - R), y = v => T + (1 - v / top) * (H - T - B)
+  const line = (p, dash, color = 'var(--street)') => node('path', {d: p.map((q, i) => (i && q[0] - p[i - 1][0] < 7200 ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1)).join(''), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', ...(dash && {'stroke-dasharray': '6 4'})})
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.replaceChildren()
+  const step = top > 250 ? 100 : top > 110 ? 50 : 20
+  for (let v = 0; v < top; v += step) s.append(node('line', {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--line)', 'stroke-width': v ? .5 : 1}), node('text', {x: L - 7, y: y(v) + 5, 'text-anchor': 'end'}, v))
+  const hours = W < 560 ? 12 : 6
+  for (let t = Math.ceil((from + 18000) / 3600 / hours) * hours * 3600 - 18000; t < to; t += hours * 3600) s.append(node('text', {x: x(t), y: H - 6, 'text-anchor': 'middle'}, hhmm(t)))
+  s.append(node('line', {x1: L, x2: W - R, y1: y(35), y2: y(35), stroke: 'var(--ink)', 'stroke-width': 1}))
+  s.append(node('line', {x1: x(now), x2: x(now), y1: T, y2: H - B, stroke: 'var(--ink)', 'stroke-width': 1}), node('text', {x: x(now), y: 14, 'text-anchor': 'middle'}, 'сейчас'))
+  if (past.length) s.append(line([...past, [now, d.street.pm]]))
+  s.append(line(next, true))
+  s.append(line(room, false, 'var(--room)'))
+  // Число, введённое рукой, стоит само по себе: линии у него нет, поэтому точка.
+  const lone = room.filter((p, i) => !(i && p[0] - room[i - 1][0] < 7200) && !(room[i + 1] && room[i + 1][0] - p[0] < 7200))
+  for (const p of lone) s.append(node('circle', {cx: x(p[0]), cy: y(p[1]), r: 5, fill: 'var(--room)', stroke: 'var(--wall)', 'stroke-width': 2}))
+  const cross = node('line', {y1: T, y2: H - B, stroke: 'var(--dim)', visibility: 'hidden'}); s.append(cross)
+  const all = [...past, ...next]
+  s.onpointermove = e => {
+    const px = e.clientX - s.getBoundingClientRect().left, p = all.reduce((a, b) => Math.abs(x(b[0]) - px) < Math.abs(x(a[0]) - px) ? b : a)
+    cross.setAttribute('x1', x(p[0])); cross.setAttribute('x2', x(p[0])); cross.setAttribute('visibility', 'visible')
+    const tip = $('tip'); tip.hidden = false; const own = room.reduce((a, b) => !a || Math.abs(b[0] - p[0]) < Math.abs(a[0] - p[0]) ? b : a, null)
+    tip.textContent = `${hhmm(p[0])}: ${Math.round(p[1])}${p[0] > now ? ', прогноз' : own && Math.abs(own[0] - p[0]) < 1200 ? ` за окном, ${Math.round(own[1])} в комнате` : ''}`
+    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, x(p[0]) - tip.offsetWidth / 2)) + 'px'
+  }
+  s.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); $('tip').hidden = true }
+  $('key-room').hidden = !room.length
+  $('rows').replaceChildren(...d.ahead.map(([t, v]) => { const r = document.createElement('tr'); for (const c of [hhmm(t), Math.round(v)]) r.append(Object.assign(document.createElement('td'), {textContent: c})); return r }))
+}
+
+function show(d) {
+  last = d
+  $('title').textContent = d.title; $('why').textContent = d.why
+  $('out').textContent = d.ok ? Math.round(d.street.pm) : '?'; $('out-tag').textContent = d.ok ? d.street.level : 'нет данных'
+  $('source').textContent = d.ok ? d.text.split('\n').pop() : ''
+  $('in').hidden = $('in-tag').hidden = !d.room
+  if (d.room) { $('in').textContent = Math.round(d.room.pm); $('in-tag').textContent = `${d.room.level ? d.room.level + ', ' : ''}${d.room.seen ? 'прочитано с очистителя' : 'записано'} в ${hhmm(d.room.at)}` }
+  const climate = d.room ? [d.room.temp != null && `${d.room.temp} °C`, d.room.hum != null && `влажность ${d.room.hum} %`].filter(Boolean).join(', ') : ''
+  $('climate').textContent = climate; $('climate').hidden = !climate
+  $('room').hidden = !!(d.room && d.room.seen && Date.now() / 1000 - d.room.at < 1800)   // камера читает сама, вводить нечего
+  $('chart').hidden = !d.ok
+  dots('dots-out', d.ok ? d.street.pm : 0); dots('dots-in', d.room ? d.room.pm : 0)
+  if (d.ok) chart(d)
+}
+async function load() {
+  try { const r = await fetch('/api/air'); if (!r.ok) throw 0; show(await r.json()) }
+  catch { if (!last) { $('title').textContent = 'homebox не отвечает'; $('why').textContent = 'Проверь Tailscale и обнови страницу.' } }
+}
+$('room').onsubmit = async e => {
+  e.preventDefault()
+  const r = await fetch('/api/room', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({pm: +$('pm').value})}).catch(() => null)
+  if (r && r.ok) { $('pm').value = ''; load() } else $('why').textContent = 'Число не записалось, попробуй ещё раз.'
+}
+$('ask').onclick = async () => {
+  $('ask').disabled = true; $('shook').textContent = 'Спрашиваю сейсмологов…'
+  try { $('shook').textContent = (await (await fetch('/api/shook')).json()).text } catch { $('shook').textContent = 'homebox не отвечает.' }
+  $('ask').disabled = false
+}
+addEventListener('resize', () => last && show(last))
+load(); setInterval(load, 300000)
+</script>
+</html>

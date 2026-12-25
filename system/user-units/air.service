@@ -1,0 +1,18 @@
+[Unit]
+Description=Воздух за окном и в комнате, землетрясения: страница :8108, только Tailscale
+
+[Service]
+# Секретов нет: все источники открытые.
+# Камера читает экран очистителя раз в 10 минут. Пустое значение её выключает. Доступ даёт system/udev/70-homebox-camera.rules.
+Environment=CAMERA=/dev/video0
+ExecStart=/usr/bin/python3 %h/apps/air/air.py
+Restart=always
+RestartSec=20
+# Обычно около 15 МБ, пока смотрит камера, добавляется ffmpeg.
+MemoryMax=150M
+MemorySwapMax=0
+Nice=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

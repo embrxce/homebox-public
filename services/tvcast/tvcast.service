@@ -1,0 +1,27 @@
+[Unit]
+Description=tvcast: пульт для LG по DLNA (видео с YouTube и сайтов на ТВ)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=claude
+Environment=TVCAST_PORT=8097
+Environment=TVCAST_DIR=/srv/tvcast
+# ТВ ищется сам через SSDP. Не находится: впиши адрес описания устройства.
+#Environment=TVCAST_TV_LOCATION=http://192.168.1.30:37904/MediaRenderer1.xml
+ExecStart=/usr/bin/python3 /home/claude/homebox/services/tvcast/tvcast.py
+# Удалённый браузер тяжёлый: держим весь сервис в рамках, чтобы при нехватке
+# памяти убивался он, а не AdGuard (DNS всего дома).
+MemoryMax=1500M
+CPUQuota=300%
+SupplementaryGroups=render video
+Environment=TVCAST_BROWSER_IDLE=1200
+Environment=TVCAST_CHROME=/usr/bin/google-chrome
+Environment=TVCAST_BROWSER_QP=26
+Restart=always
+RestartSec=5
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

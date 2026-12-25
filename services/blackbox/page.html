@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Чёрный ящик</title>
+<style>
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Sofia; src: url(/fonts/sofia-sans-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-cyrillic.woff2); font-weight: 1 1000; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: Tight; src: url(/fonts/sofia-sans-extra-condensed-latin.woff2); font-weight: 1 1000; unicode-range: U+0000-03FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+/* Настоящие бортовые самописцы оранжевые: их так красят, чтобы найти среди обломков. Оранжевый здесь только у вывода и у момента сбоя. */
+:root { color-scheme: light dark; --bg: #dfe6e8; --sheet: #eef2f3; --ink: #10262f; --dim: #4b626b; --line: #b9c7cc; --box: #ff6a1f; --boxink: #1c0d04; --hit: #b83e00; --link: #0b5a78; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14252d; --sheet: #1c313a; --ink: #e2ecef; --dim: #9db3bb; --line: #35505b; --hit: #ff9a63; --link: #8ed0ea; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 Sofia, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 32px; padding: 18px 28px; }
+h1 { font: 800 30px/1 Tight; margin: 0; }
+nav { display: flex; gap: 22px; }
+nav button, .kinds button { background: none; border: 0; padding: 8px 0; cursor: pointer; color: var(--dim); }
+nav button[aria-pressed=true], .kinds button[aria-pressed=true] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px var(--ink); }
+#pulse { margin-left: auto; color: var(--dim); }
+main { padding: 0 28px 80px; max-width: 1500px; }
+.split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+.list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 5px solid transparent; padding: 9px 12px; cursor: pointer; line-height: 1.25; }
+.list button:hover { background: var(--sheet); }
+.list button[aria-current=true] { border-color: var(--box); background: var(--sheet); }
+.list b { display: block; font: 700 23px/1.1 Tight; }
+.list span { color: var(--dim); font-size: 15px; }
+.verdict { background: var(--box); color: var(--boxink); padding: 26px 30px 28px; }
+.verdict h2 { font: 800 clamp(38px, 5.6vw, 76px)/.92 Tight; margin: 0 0 14px; max-width: 18ch; text-wrap: balance; }
+.verdict p { margin: 0 0 8px; max-width: 68ch; font-size: 18px; }
+.sheet { background: var(--sheet); padding: 22px 30px; }
+.sheet + .sheet { margin-top: 3px; }
+h3 { font: 700 26px/1.1 Tight; margin: 0 0 10px; }
+.two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px 44px; }
+ul { margin: 0; padding: 0; list-style: none; }
+.signs li { padding: 5px 0; max-width: 68ch; }
+.signs li.w3 { font-weight: 700; color: var(--hit); }
+.quiet { color: var(--dim); max-width: 60ch; margin: 0; }
+svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+svg text { fill: var(--dim); font: 15px Sofia, sans-serif; }
+svg .val { fill: var(--ink); font: 700 23px Tight; }
+.trace { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.rule { stroke: var(--line); } .end { stroke: var(--box); stroke-width: 5; } .cross { stroke: var(--link); }
+.tick { stroke: var(--dim); stroke-width: 1.5; } .tick.bad { stroke: var(--hit); stroke-width: 3; }
+.kinds { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: 8px; align-items: baseline; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 5px 14px 5px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-weight: 400; }
+th { color: var(--dim); border: 0; }
+td:first-child, th:first-child { width: 104px; white-space: nowrap; color: var(--dim); }
+td:nth-child(2), th:nth-child(2) { width: 26%; }
+tr.bad td { color: var(--hit); } tr.near td:first-child { color: var(--hit); font-weight: 700; }
+td small { display: block; color: var(--dim); font-size: 14.5px; }
+.scroll { max-height: 620px; overflow: auto; }
+form { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 16px; }
+input, select { background: var(--sheet); border: 2px solid var(--ink); padding: 9px 12px; border-radius: 0; }
+input[type=search] { flex: 1 1 260px; }
+form button { background: var(--ink); color: var(--bg); border: 0; padding: 9px 20px; cursor: pointer; }
+.big { font: 700 34px/1.05 Tight; margin: 0 0 8px; max-width: 24ch; }
+.now { display: flex; flex-wrap: wrap; gap: 14px 44px; margin-bottom: 4px; }
+.now div { color: var(--dim); } .now b { display: block; color: var(--ink); font: 700 40px/1 Tight; }
+@media (max-width: 820px) {
+  header, main { padding-left: 16px; padding-right: 16px; } #pulse { margin-left: 0; width: 100%; }
+  .split, .two { grid-template-columns: minmax(0, 1fr); }
+  .list { display: flex; overflow-x: auto; } .list button { width: auto; flex: 0 0 190px; }
+  .verdict, .sheet { padding-left: 18px; padding-right: 18px; }
+  thead { display: none; } table, tbody { display: block; } tr { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-top: 1px solid var(--line); padding: 7px 0; }
+  td, td:first-child, td:nth-child(2) { border: 0; width: auto; padding: 0; } td:nth-child(3) { grid-column: 2; font-size: 15px; }
+}
+</style>
+<header>
+  <h1>Чёрный ящик</h1>
+  <nav aria-label="Разделы"><button data-view="crash">Сбои</button><button data-view="live">Сейчас</button><button data-view="find">Поиск</button></nav>
+  <div id="pulse" role="status"></div>
+</header>
+<main id="main"></main>
+<script>
+const $ = (s, r = document) => r.querySelector(s), main = $('#main')
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false)); return e }
+const svg = (tag, a = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e }
+const get = async u => { const r = await fetch(u); if (!r.ok) throw Error(r.status); return r.json() }
+const TZ = {}
+const time = t => new Date(t).toLocaleTimeString('ru', TZ), date = t => new Date(t).toLocaleDateString('ru', {...TZ, day: 'numeric', month: 'long'})
+const num = (x, d = 0) => x == null ? 'нет данных' : x.toLocaleString('ru', {maximumFractionDigits: d, minimumFractionDigits: d})
+const back = ms => ms < 100000 ? '−' + num(ms / 1000, 1) + ' с' : '−' + Math.floor(ms / 60000) + ' мин ' + Math.round(ms % 60000 / 1000) + ' с'
+const file = p => (p || '').split(/[\\/]/).pop()
+const DEAD = {3221225477: 'обращение к чужой памяти', 3221226505: 'повреждение стека', 3221226356: 'повреждение кучи', 3762504530: 'ошибка .NET', 2147483651: 'аварийная остановка'}
+let view = 'crash', state, list = [], names = {}
+
+// Одна запись ящика человеческими словами: [что, подробности, плохо ли]
+function say(r) {
+  const who = r.name || names[r.pid] || (r.pid != null ? 'процесс ' + r.pid : '')
+  if (r.k === 'ps+') return ['Запустился ' + who, [r.cmd || r.path, names[r.ppid] && 'запустил ' + names[r.ppid], r.user].filter(Boolean).join('\n')]
+  if (r.k === 'ps') return ['Уже работал ' + who, r.cmd || r.path || '']
+  if (r.k === 'ps-') { const c = r.exit >>> 0, d = DEAD[c]; return [(d || c >= 0xC0000000 ? 'Упал ' : 'Завершился ') + who, c ? 'код ' + (c > 65535 ? '0x' + c.toString(16).toUpperCase() : c) + (d ? ': ' + d : '') : '', !!d || c >= 0xC0000000 && c !== 0xC000013A] }
+  if (r.k.startsWith('drv')) return [{'drv+': 'Загрузился драйвер ', 'drv-': 'Выгрузился драйвер ', drv: 'Работал драйвер '}[r.k] + file(r.path), r.path]
+  if (r.k === 'reg') return [{set: 'Записал в реестр ', new: 'Создал ключ ', delval: 'Удалил значение ', delkey: 'Удалил ключ '}[r.op] + (r.n ? r.n + ' раз ' : '') + who, r.key + (r.val != null ? '\n' + (r.val || '(по умолчанию)') : '')]
+  if (r.k === 'log') return [r.src.replace('Microsoft-Windows-', '') + ', код ' + r.id, r.text || Object.values(r.data || {}).filter(Boolean).join(', '), r.lvl === 1 || r.lvl === 2]
+  if (r.k === 'power') return [r.what === 'Suspend' ? 'Windows засыпает' : 'Питание: ' + r.what, '']
+  if (r.k === 'fail') return ['Ящик не смог записать: ' + r.what, r.err, true]
+  return [{start: 'Ящик включился', bye: 'Ящик остановлен штатно', regskip: 'Реестр меняли слишком часто, часть записей пропущена'}[r.k] || r.k, '']
+}
+const row = (r, end) => { const [what, more, bad] = say(r); return el('tr', {className: (bad ? 'bad ' : '') + (end && end - r.t < 5000 ? 'near' : '')}, el('td', {title: time(r.t)}, end ? r.t > end ? '+' + num((r.t - end) / 1000) + ' с' : back(end - r.t) : time(r.t)), el('td', {}, what), el('td', {}, ...(more || '').split('\n').map((s, i) => i ? el('small', {}, s) : s))) }
+const grid = (rows, end) => el('table', {}, el('tbody', {}, ...rows.map(r => row(r, end))))
+const learn = rs => { for (const r of rs) if (r.name && r.pid != null) names[r.pid] = r.name }
+
+function strips(x, span) {
+  const slim = innerWidth < 820, W = slim ? 420 : 1000, L = slim ? 118 : 150, R = W - 12, H = 62, from = x.t - span, X = t => L + (R - L) * (t - from) / span
+  const ram = x.sys.at(-1)?.ram
+  const rows = [['Процессор, %', x.sys, r => r.cpu, 100], ['Видеокарта, Вт', x.gpu, r => r.watt, 80], ['Видеокарта, °C', x.gpu, r => r.temp, 95], ['Память, ГБ', x.sys, r => ram && (ram - r.free) / 1024, ram / 1024 || 32], ['Диск, МБ/с', x.sys, r => (r.rd || 0) + (r.wr || 0), 20]]
+  const tall = rows.length * H + 62, s = svg('svg', {viewBox: `0 0 ${W} ${tall}`, role: 'img', 'aria-label': 'Показания перед сбоем'}), vals = []
+  rows.forEach(([name, data, f, top], i) => {
+    const y0 = i * H + 54, d = data.filter(r => r.t >= from && f(r) != null), max = Math.max(top, ...d.map(f))
+    s.append(svg('line', {class: 'rule', x1: L, x2: R, y1: y0, y2: y0}), svg('text', {x: 0, y: y0 - 27}, name))
+    if (d.length) s.append(svg('path', {class: 'trace', d: d.map((r, j) => (j ? 'L' : 'M') + X(r.t).toFixed(1) + ' ' + (y0 - 44 * f(r) / max).toFixed(1)).join('')}))
+    const v = svg('text', {class: 'val', x: 0, y: y0 - 4}, d.length ? num(f(d.at(-1)), 0) : 'нет данных'); s.append(v); vals.push([v, d, f])
+  })
+  const y = rows.length * H + 14
+  for (const r of x.events) if (r.t >= from && r.t <= x.t && r.k !== 'reg') { const bad = say(r)[2]; s.append(svg('line', {class: 'tick' + (bad ? ' bad' : ''), x1: X(r.t), x2: X(r.t), y1: bad ? y - 4 : y, y2: y + 14})) }
+  s.append(svg('text', {x: 0, y: y + 12}, 'События'))
+  for (let i = 0; i <= 3; i++) if (!slim || i % 3 === 0) s.append(svg('text', {x: L + (R - L) * i / 3, y: tall - 4, 'text-anchor': i === 3 ? 'end' : i ? 'middle' : 'start'}, i === 3 ? 'сбой в ' + time(x.t) : '−' + num(span * (3 - i) / 180000, span < 180000 ? 1 : 0) + ' мин'))
+  s.append(svg('line', {class: 'end', x1: R + 2, x2: R + 2, y1: 6, y2: y + 16}))
+  const cross = svg('line', {class: 'cross', y1: 6, y2: y + 16, visibility: 'hidden'}), at = svg('text', {y: 14, visibility: 'hidden'}); s.append(cross, at)
+  const near = (d, t) => d.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a, d[0])
+  s.onpointermove = e => {
+    const b = s.getBoundingClientRect(), px = Math.max(L, Math.min(R, (e.clientX - b.left) / b.width * W)), t = from + (px - L) / (R - L) * span
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); at.setAttribute('x', px + (px > W * .8 ? -6 : 6)); at.setAttribute('text-anchor', px > W * .8 ? 'end' : 'start'); at.textContent = back(x.t - t)
+    for (const n of [cross, at]) n.setAttribute('visibility', 'visible'); for (const [v, d, f] of vals) if (d.length) v.textContent = num(f(near(d, t)), 0)
+  }
+  s.onpointerleave = () => { for (const n of [cross, at]) n.setAttribute('visibility', 'hidden'); for (const [v, d, f] of vals) if (d.length) v.textContent = num(f(d.at(-1)), 0) }
+  return s
+}
+
+const press = (label, on, act) => el('button', {type: 'button', ariaPressed: String(on), onclick: act}, label)
+
+function incident(x) {
+  names = {}; learn(x.procs); learn(x.events)
+  const v = x.verdict, chart = el('div'), events = el('div', {className: 'scroll'}), pick = el('div', {className: 'kinds'}), zoom = el('div', {className: 'kinds'})
+  const sets = {'Всё, кроме реестра': r => r.k !== 'reg', 'Процессы': r => r.k.startsWith('ps'), 'Драйверы': r => r.k.startsWith('drv'), 'Журнал Windows': r => r.k === 'log', 'Реестр': r => r.k === 'reg'}
+  const show = k => { pick.replaceChildren(...Object.keys(sets).map(n => press(n, n === k, () => show(n)))); const rs = x.events.filter(sets[k]).reverse(); events.replaceChildren(rs.length ? grid(rs.slice(0, 600), x.t) : el('p', {className: 'quiet'}, 'За последние три минуты таких записей нет.')) }
+  const wide = m => { zoom.replaceChildren(...[1, 3, 10].map(n => press(n === 1 ? 'Минута' : n + (n === 3 ? ' минуты' : ' минут'), n === m, () => wide(n)))); chart.replaceChildren(strips(x, m * 60000)) }
+  show('Всё, кроме реестра'); wide(3)
+  const procs = [...x.procs].sort((a, b) => (b.use?.[1] || 0) - (a.use?.[1] || 0) || (b.use?.[2] || 0) - (a.use?.[2] || 0))
+  return el('div', {},
+    el('section', {className: 'verdict'}, el('h2', {}, v.title), el('p', {}, v.why), el('p', {}, `${date(x.t)}, ${time(x.t)}. Вывод: ${v.sure}. Windows снова запустилась через ${num(v.gap)} с.`), el('p', {}, el('b', {}, 'Что делать. '), v.step)),
+    el('section', {className: 'sheet two'}, el('div', {}, el('h3', {}, 'Что было рядом со сбоем'), v.signs.length ? el('ul', {className: 'signs'}, ...v.signs.map(s => el('li', {className: 'w' + s.w}, s.text))) : el('p', {className: 'quiet'}, 'Ничего необычного в последние минуты.')),
+      el('div', {}, el('h3', {}, 'Что проверено и в порядке'), el('p', {className: 'quiet'}, v.clean.length ? v.clean.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : 'Данных не хватило.'))),
+    el('section', {className: 'sheet'}, el('h3', {}, 'Последние минуты'), zoom, chart),
+    el('section', {className: 'sheet'}, el('h3', {}, 'Последние записи'), pick, events),
+    el('section', {className: 'sheet'}, el('h3', {}, `Работали в момент сбоя: ${x.procs.length}`), el('div', {className: 'scroll'}, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Процессор'), el('th', {}, 'Процесс'), el('th', {}, 'Память и путь'))), el('tbody', {}, ...procs.map(p => el('tr', {}, el('td', {}, p.use ? num(p.use[1], 1) + ' %' : ''), el('td', {}, p.name), el('td', {}, p.use ? num(p.use[2]) + ' МБ' : '', el('small', {}, p.cmd || p.path || '')))))))),
+    el('section', {className: 'sheet'}, el('h3', {}, 'Что Windows записала после включения'), el('div', {className: 'scroll'}, x.after.length ? grid(x.after, x.t) : el('p', {className: 'quiet'}, 'Записей нет.'))))
+}
+
+async function crash(id) {
+  list = await get('/api/incidents')
+  if (view !== 'crash') return
+  if (!list.length) return main.replaceChildren(el('section', {className: 'sheet'}, el('p', {className: 'big'}, 'Сбоев пока не было'), el('p', {className: 'quiet'}, 'Ящик пишет. Когда ПК внезапно перезагрузится, здесь появятся вывод и последние минуты перед сбоем, а в Telegram придёт сообщение.')))
+  id = list.some(x => x.id === id) ? id : list[0].id
+  const x = await get('/api/incident?id=' + id); if (view !== 'crash') return
+  history.replaceState(null, '', '#' + id)
+  main.replaceChildren(el('div', {className: 'split'}, el('div', {className: 'list'}, ...list.map(i => { const b = el('button', {onclick: () => crash(i.id)}, el('b', {}, date(i.t) + ', ' + time(i.t).slice(0, 5)), el('span', {}, i.title)); b.setAttribute('aria-current', i.id === id); return b })), incident(x)))
+}
+
+function live() {
+  const s = state?.latest?.sys, g = state?.latest?.gpu, f = state?.latest?.fail; learn((state?.recent || []).slice().reverse())
+  const cell = (v, t) => el('div', {}, el('b', {}, v), t)
+  main.replaceChildren(el('section', {className: 'sheet'}, s ? el('div', {className: 'now'}, cell(num(s.cpu) + ' %', 'процессор'), cell(num((s.ram - s.free) / 1024, 1) + ' ГБ', 'память из ' + num(s.ram / 1024)), g && cell(num(g.temp) + ' °C', 'видеокарта'), g && cell(num(g.watt) + ' Вт', 'видеокарта'), cell(num(s.procs), 'процессов')) : el('p', {className: 'big'}, 'ПК ещё ничего не прислал'), f && el('p', {className: 'quiet'}, `Ящик не смог записать: ${f.what} (${f.err})`)),
+    el('section', {className: 'sheet'}, el('h3', {}, 'Только что'), state?.recent?.length ? grid(state.recent) : el('p', {className: 'quiet'}, 'Пока тихо.')))
+}
+
+function find() {
+  const q = el('input', {type: 'search', placeholder: 'Имя программы, драйвера или текст ошибки', ariaLabel: 'Что искать'}), out = el('section', {className: 'sheet'}, el('p', {className: 'quiet'}, 'Выбери день и нажми «Найти». Пустой запрос покажет всё за день, не больше 300 последних записей.'))
+  const day = el('input', {type: 'date', value: new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10), ariaLabel: 'День'})
+  const kind = el('select', {ariaLabel: 'Где искать'}, ...Object.entries({ps: 'Процессы', drv: 'Драйверы', log: 'Журнал Windows', reg: 'Реестр'}).map(([v, t]) => el('option', {value: v}, t)))
+  const form = el('form', {}, q, kind, day, el('button', {}, 'Найти'))
+  form.onsubmit = async e => {
+    e.preventDefault(); out.replaceChildren(el('p', {className: 'quiet'}, 'Ищу'))
+    try { const rs = await get('/api/find?' + new URLSearchParams({q: q.value, day: day.value, kind: kind.value})); names = {}; learn(rs); out.replaceChildren(rs.length ? grid(rs) : el('p', {className: 'quiet'}, 'За этот день ничего не нашлось.')) }
+    catch { out.replaceChildren(el('p', {className: 'quiet'}, 'homebox не ответил. Проверь, включён ли Tailscale.')) }
+  }
+  main.replaceChildren(form, out); q.focus()
+}
+
+function go(v, id) { view = v; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); v === 'crash' ? crash(id).catch(() => main.replaceChildren(el('p', {className: 'big'}, 'homebox не ответил'))) : v === 'live' ? live() : find() }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.view))
+async function tick() {
+  try { state = await get('/api/state'); $('#pulse').textContent = state.live ? 'Пишет, ПК на связи' : state.last.rx ? 'ПК молчит с ' + time(state.last.rx) + ', ' + date(state.last.rx) : 'ПК ещё не подключался' } catch { $('#pulse').textContent = 'homebox не отвечает' }
+  if (view === 'live' && !getSelection().toString()) live()
+}
+tick(); setInterval(tick, 3000); go('crash', location.hash.slice(1))
+</script>
+</html>

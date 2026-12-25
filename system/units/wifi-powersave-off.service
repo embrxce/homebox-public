@@ -1,0 +1,10 @@
+[Unit]
+Description=Disable Wi-Fi power saving
+After=sys-subsystem-net-devices-wlp0s12f0.device
+Wants=sys-subsystem-net-devices-wlp0s12f0.device
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/iw dev wlp0s12f0 set power_save off
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

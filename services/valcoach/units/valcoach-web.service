@@ -1,0 +1,17 @@
+[Unit]
+Description=valcoach: страница на порту 8099
+After=network.target
+
+[Service]
+User=claude
+ExecStart=/usr/bin/python3 /home/claude/valcoach/valcoach.py web
+Restart=on-failure
+RestartSec=5
+MemoryMax=120M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/claude/.local/share/valcoach
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

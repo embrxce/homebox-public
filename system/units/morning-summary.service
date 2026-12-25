@@ -1,0 +1,6 @@
+[Unit]
+Description=Morning summary
+[Service]
+Type=oneshot
+User=claude
+ExecStart=/usr/local/bin/morning-summary.py

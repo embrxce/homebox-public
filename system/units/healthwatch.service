@@ -1,0 +1,5 @@
+[Unit]
+Description=homebox health alerts (DNS latency, memory, load, disk)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/healthwatch.sh

@@ -1,0 +1,10 @@
+[Unit]
+Description=Unblock Wi-Fi rfkill before networking
+Before=network-pre.target systemd-networkd.service netplan-wpa-wlp0s12f0.service
+Wants=network-pre.target
+After=systemd-rfkill.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for r in /sys/class/rfkill/*; do echo 0 > $r/soft; done'
+[Install]
+WantedBy=multi-user.target

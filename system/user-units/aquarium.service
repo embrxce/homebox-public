@@ -1,0 +1,20 @@
+[Unit]
+Description=Аквариум программ: мир и страница на порту 8120, домашняя сеть и Tailscale
+
+[Service]
+ExecStart=/usr/bin/python3 %h/apps/aquarium/aquarium.py
+Restart=always
+RestartSec=20
+# Обычно 45-60 МБ и 1-2 % одного ядра.
+MemoryMax=200M
+MemorySwapMax=0
+CPUQuota=40%
+CPUWeight=10
+Nice=19
+IOSchedulingClass=idle
+# По SIGTERM мир сохраняется на диск.
+TimeoutStopSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Check that last night's server backup can be restored
+OnFailure=notify-failure@%n.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/homebox/restore-test.sh
+ExecStartPost=/usr/local/lib/homebox/hc-ping.sh backup
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=256M
+ProtectSystem=strict
+ReadWritePaths=/var/tmp
+ProtectHome=yes
+NoNewPrivileges=yes

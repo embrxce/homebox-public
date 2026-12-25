@@ -1,0 +1,9 @@
+[Unit]
+Description=Снимок аквариума для сайта каждые 20 минут
+
+[Timer]
+OnCalendar=*:7/20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

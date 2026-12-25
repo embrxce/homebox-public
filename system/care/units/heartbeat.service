@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell the external watchdog that homebox is alive
+ConditionPathExists=/etc/homebox-healthchecks
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/homebox/hc-ping.sh heartbeat

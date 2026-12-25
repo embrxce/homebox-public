@@ -1,0 +1,13 @@
+[Unit]
+Description=Утренний дайджест DevOps и SOC
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/apps/digest/digest.py
+TimeoutStartSec=10min
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=700M
+MemorySwapMax=0
+NoNewPrivileges=true

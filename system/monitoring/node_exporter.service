@@ -1,0 +1,11 @@
+[Unit]
+Description=Prometheus node_exporter (homebox metrics, localhost only)
+After=network-online.target
+[Service]
+User=nobody
+ExecStart=/usr/local/bin/node_exporter --web.listen-address=127.0.0.1:9100 --collector.systemd --no-collector.wifi
+Restart=always
+MemoryMax=64M
+Nice=5
+[Install]
+WantedBy=multi-user.target

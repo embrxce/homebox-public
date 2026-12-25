@@ -1,0 +1,5 @@
+# Встроенная камера homebox открыта службе air (services/air/eye.py), она читает экран очистителя.
+# Поставить: sudo cp в /etc/udev/rules.d/, затем sudo udevadm control --reload и
+#   sudo udevadm trigger --subsystem-match=video4linux --action=change
+# Убрать: стереть файл там же и повторить обе команды udevadm.
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="174f", ATTRS{idProduct}=="1176", GROUP="claude", MODE="0660"

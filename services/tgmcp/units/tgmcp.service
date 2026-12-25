@@ -1,0 +1,50 @@
+# Telegram MCP server (chigwell/telegram-mcp, pinned commit). Listens on 127.0.0.1 only.
+[Unit]
+Description=Telegram MCP server for Claude
+Wants=network-online.target
+After=network-online.target
+OnFailure=notify-failure@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+[Service]
+DynamicUser=yes
+StateDirectory=tgmcp
+WorkingDirectory=/var/lib/tgmcp
+EnvironmentFile=/etc/tgmcp/telegram.env
+EnvironmentFile=/etc/tgmcp/upstream.env
+EnvironmentFile=/etc/tgmcp/policy.env
+Environment=MCP_TRANSPORT=http MCP_HOST=127.0.0.1 MCP_PORT=8765 PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/var/lib/tgmcp TELEGRAM_EVENT_LOG_SIZE=0 TELEGRAM_TRANSCRIBE=off
+ExecStart=/opt/tgmcp/venv/bin/python /opt/tgmcp/telegram-mcp/main.py
+Restart=on-failure
+RestartSec=30
+MemoryHigh=220M
+MemoryMax=300M
+MemorySwapMax=100M
+CPUWeight=20
+IOWeight=20
+# Telegram is on the internet: the home network and the tailnet are closed to this process.
+IPAddressDeny=192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10 169.254.0.0/16 fc00::/7 fe80::/10
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+[Install]
+WantedBy=multi-user.target

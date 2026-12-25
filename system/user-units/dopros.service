@@ -1,0 +1,16 @@
+[Unit]
+Description=Допрос вещей по DNS-журналу AdGuard: страница :8112, только Tailscale
+
+[Service]
+# Вход в AdGuard: ~/.config/dopros.json (600), не в git.
+ExecStart=/usr/bin/python3 %h/apps/dopros/dopros.py
+Restart=always
+RestartSec=20
+MemoryMax=200M
+MemorySwapMax=0
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

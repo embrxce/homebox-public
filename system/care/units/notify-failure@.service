@@ -1,0 +1,5 @@
+[Unit]
+Description=ntfy push: %i failed
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/homebox/notify-failure.sh %i

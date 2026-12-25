@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>homebox TV</title>
+<!-- Страница для браузера LG NetCast 3.0 (WebKit 534, 2012): только ES5, XHR, без flex/grid. -->
+<style>
+body{margin:0;background:#101318;color:#eee;font-family:Arial,sans-serif;font-size:22px;width:1280px;height:720px;overflow:hidden}
+#top{padding:18px 30px;height:60px}
+#q{width:620px;font-size:26px;padding:10px;border:3px solid #333;background:#222;color:#fff}
+.btn{display:inline-block;padding:12px 22px;margin-left:12px;background:#2a2f3a;border:3px solid #2a2f3a}
+.f{border-color:#ffcc00 !important;background:#3b4252}
+#st{padding:0 30px;height:34px;color:#9cf}
+#grid{padding:0 22px}
+.card{float:left;width:290px;height:240px;margin:8px;background:#1b1f27;border:3px solid #1b1f27;overflow:hidden}
+.card img{width:290px;height:163px;background:#000}
+.card div{padding:6px 8px;font-size:18px;height:46px;overflow:hidden}
+.card span{display:block;padding:0 8px;font-size:15px;color:#999}
+#watch{display:none;position:absolute;left:0;top:0;width:1280px;height:720px;background:#000}
+#v{width:1280px;height:720px}
+#osd{position:absolute;left:30px;bottom:30px;background:rgba(0,0,0,.6);padding:10px 16px;font-size:22px}
+</style></head>
+<body>
+<div id="home">
+  <div id="top"><input id="q" type="text" placeholder="Поиск на YouTube или ссылка"><span class="btn" id="bs">Найти</span><span class="btn" id="br">Недавние</span><span class="btn" id="bb">Браузер</span></div>
+  <div id="st">Стрелки + OK на пульте. Наберите запрос и нажмите «Найти». «Браузер» открывает YouTube и любые сайты (в браузере: жёлтая кнопка набирает текст, красная выходит).</div>
+  <div id="grid"></div>
+</div>
+<div id="watch"><video id="v"></video><div id="osd"></div></div>
+<script>
+var pfT = null, COLS = 4, TOP = 4, inBrowser = false, items = [], idx = 0, mode = "home", poll = null, osdT = null;
+
+function $(id){ return document.getElementById(id); }
+function xhr(method, url, body, cb){
+  var r = new XMLHttpRequest();
+  r.open(method, url, true);
+  if (body) r.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+  r.onreadystatechange = function(){
+    if (r.readyState !== 4) return;
+    var d = {}; try { d = JSON.parse(r.responseText); } catch (e) {}
+    cb(r.status, d);
+  };
+  r.send(body || null);
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function status(t){ $("st").innerHTML = esc(t); }
+
+function focusables(){
+  var list = [$("q"), $("bs"), $("br"), $("bb")], cards = $("grid").childNodes;
+  for (var i = 0; i < cards.length; i++) list.push(cards[i]);
+  return list;
+}
+function setFocus(n){
+  var f = focusables();
+  if (n < 0) n = 0; if (n >= f.length) n = f.length - 1;
+  for (var i = 0; i < f.length; i++) f[i].className = f[i].className.replace(/ ?\bf\b/g, "");
+  idx = n; f[n].className += " f";
+  if (n === 0) $("q").focus(); else $("q").blur();
+  clearTimeout(pfT);
+  if (n >= TOP && items[n - TOP] && items[n - TOP].id) {   // пока смотришь на карточку, сервер уже разбирает ссылку
+    var pid = items[n - TOP].id;
+    pfT = setTimeout(function(){ xhr("POST", "/api/prefetch", "yt=" + pid, function(){}); }, 700);
+  }
+  if (n >= TOP) { var c = f[n]; $("grid").scrollTop = 0; c.scrollIntoView && c.scrollIntoView(false); }
+}
+function move(k){
+  var n = idx;
+  if (idx < TOP) {             // верхняя строка: поле, Найти, Недавние, Браузер
+    if (k === 37) n = idx - 1; else if (k === 39 && idx < TOP - 1) n = idx + 1;
+    else if (k === 40 && items.length) n = TOP;
+  } else {
+    var c = idx - TOP;
+    if (k === 37 && c % COLS) n = idx - 1;
+    else if (k === 39 && c % COLS < COLS - 1 && c + 1 < items.length) n = idx + 1;
+    else if (k === 38) n = c < COLS ? 1 : idx - COLS;
+    else if (k === 40 && c + COLS < items.length) n = idx + COLS;
+  }
+  setFocus(n);
+}
+
+function render(list){
+  items = list; var h = "";
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i];
+    h += '<div class="card">' + (x.id ? '<img src="/thumb/' + x.id + '">' : '<img>') +
+         '<div>' + esc(x.title) + '</div><span>' + esc((x.channel || "") + (x.dur ? "  " + x.dur : "")) + '</span></div>';
+  }
+  $("grid").innerHTML = h;
+}
+function doSearch(){
+  var q = $("q").value.replace(/^\s+|\s+$/g, "");
+  if (!q) { setFocus(0); return; }
+  if (/^https?:\/\//i.test(q) || /^www\./i.test(q)) { open({url: /^www\./i.test(q) ? "http://" + q : q}); return; }
+  status("Ищу «" + q + "»…");
+  xhr("GET", "/api/search?q=" + encodeURIComponent(q), null, function(code, d){
+    if (code !== 200) { status(d.msg || "Поиск не удался"); return; }
+    render(d.results); status("Найдено: " + d.results.length + ". Выберите и нажмите OK.");
+    if (d.results.length) setFocus(TOP);
+  });
+}
+function recent(){
+  xhr("GET", "/api/state", null, function(code, d){
+    var l = d.library || [], out = [];
+    for (var i = 0; i < l.length; i++) out.push({file: l[i].file, title: l[i].title});
+    render(out); status(out.length ? "Недавние видео" : "Пока пусто"); if (out.length) setFocus(TOP);
+  });
+}
+var seq = -1;
+function open(x){
+  var body = x.id ? "mode=live&yt=" + x.id :
+             x.url ? "mode=live&url=" + encodeURIComponent(x.url) :
+             "mode=local&file=" + encodeURIComponent(x.file);
+  xhr("POST", "/api/cast", body, function(code, d){
+    if (code !== 200) { status(d.msg || "Ошибка"); return; }
+    status("Открываю…"); if (x.file) waitReady();
+  });
+}
+function openBrowser(){
+  var q = $("q").value.replace(/^\s+|\s+$/g, "");
+  status("Запускаю браузер на homebox… (секунд 10)");
+  xhr("POST", "/api/browser", /\./.test(q) && q.indexOf(" ") < 0 ? "url=" + encodeURIComponent(q) : "", function(code, d){
+    if (code !== 200) status(d.msg || "Ошибка");
+  });
+}
+function bkey(k){ xhr("POST", "/api/key", "k=" + k, function(){}); }
+// Следим за сервером: новое видео (с пульта на ТВ или с телефона) включается само.
+setInterval(function(){
+  xhr("GET", "/api/state", null, function(code, s){
+    if (seq < 0) { seq = s.seq; return; }
+    if (s.seq !== seq && s.stream) { seq = s.seq; inBrowser = s.status === "Браузер"; watch(s.stream, s.title, true); }
+    else if (mode === "home" && s.status === "Открываю") status("Открываю… " + (s.title || ""));
+    else if (mode === "home" && s.status === "Ошибка" && s.error) status(s.error);
+  });
+}, 1500);
+function waitReady(){
+  clearInterval(poll);
+  poll = setInterval(function(){
+    xhr("GET", "/api/state", null, function(code, s){
+      if (s.status === "Качаю") status("Качаю " + (s.progress || "") + "  " + (s.title || ""));
+      else if (s.status === "Готово" && s.ready) { clearInterval(poll); watch(s.ready, s.title); }
+      else if (s.status === "Ошибка") { clearInterval(poll); status(s.error); }
+    });
+  }, 1500);
+}
+
+function osd(t){
+  $("osd").innerHTML = esc(t); $("osd").style.display = "block";
+  clearTimeout(osdT); osdT = setTimeout(function(){ $("osd").style.display = "none"; }, 3000);
+}
+function watch(src, title, live){
+  mode = "watch"; $("home").style.display = "none"; $("watch").style.display = "block";
+  var v = $("v"); v.src = live ? src : "/media/" + src; v.load(); v.play(); osd(title);
+}
+function back(){
+  var v = $("v"); try { v.pause(); } catch (e) {} v.removeAttribute("src"); try { v.load(); } catch (e) {}
+  xhr("POST", "/api/livestop", "", function(){});
+  mode = "home"; $("watch").style.display = "none"; $("home").style.display = "block"; setFocus(idx);
+}
+function fmt(t){ t = Math.floor(t || 0); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
+
+document.onkeydown = function(e){
+  var k = e.keyCode, v = $("v");
+  if (mode === "watch" && inBrowser) {   // кнопки пульта уходят в браузер на homebox
+    var map = {37:"left",38:"up",39:"right",40:"down",13:"ok",461:"back",8:"back",27:"back",33:"pgup",34:"pgdn"};
+    if (k === 403 || k === 413) { inBrowser = false; back(); }            // красная или Стоп: выйти
+    else if (k === 405) { var t = window.prompt("Текст для браузера", ""); if (t) xhr("POST", "/api/type", "text=" + encodeURIComponent(t), function(){}); }
+    else if (k === 406) bkey("backspace");                                // синяя: стереть
+    else if (map[k]) bkey(map[k]);
+    else return true;
+    e.preventDefault && e.preventDefault(); return false;
+  }
+  if (mode === "watch") {
+    if (k === 461 || k === 8 || k === 27 || k === 413) back();               // Back / Stop
+    else if (k === 13 || k === 19 || k === 415) { if (v.paused) { v.play(); osd("▶"); } else { v.pause(); osd("❚❚ " + fmt(v.currentTime) + " / " + fmt(v.duration)); } }
+    else if (k === 37 || k === 412) { v.currentTime = Math.max(0, v.currentTime - 10); osd("« " + fmt(v.currentTime)); }
+    else if (k === 39 || k === 417) { v.currentTime = v.currentTime + 30; osd("» " + fmt(v.currentTime)); }
+    else return true;
+    e.preventDefault && e.preventDefault(); return false;
+  }
+  if (k >= 37 && k <= 40) {
+    if (idx === 0 && (k === 37 || k === 39)) return true;  // курсор внутри поля ввода
+    move(k); e.preventDefault && e.preventDefault(); return false;
+  }
+  if (k === 13) {
+    if (idx === 0 || idx === 1) doSearch();
+    else if (idx === 2) recent();
+    else if (idx === 3) openBrowser();
+    else open(items[idx - TOP]);
+    return idx === 0;
+  }
+  return true;
+};
+setFocus(0);
+</script>
+</body></html>

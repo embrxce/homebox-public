@@ -1,0 +1,41 @@
+# A second, separate Tailscale node. Only this one is published; homebox itself stays without Funnel.
+[Unit]
+Description=Tailscale node of the Telegram connector
+Wants=network-online.target
+After=network-online.target
+OnFailure=notify-failure@%n.service
+[Service]
+DynamicUser=yes
+StateDirectory=tgmcp-node
+RuntimeDirectory=tgmcp-node
+Environment=TS_NO_LOGS_NO_SUPPORT=true
+ExecStart=/usr/sbin/tailscaled --tun=userspace-networking --port=0 --statedir=/var/lib/tgmcp-node --socket=/run/tgmcp-node/tailscaled.sock
+Restart=on-failure
+RestartSec=10
+MemoryMax=150M
+MemorySwapMax=50M
+CPUWeight=20
+IPAddressDeny=192.168.0.0/16 10.0.0.0/8 172.16.0.0/12 169.254.0.0/16
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+[Install]
+WantedBy=multi-user.target

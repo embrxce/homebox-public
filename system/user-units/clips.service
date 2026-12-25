@@ -1,0 +1,13 @@
+[Unit]
+Description=Архив клипов Valorant: описать новое, вырезать моменты
+OnFailure=app-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/apps/clips/clips.py
+TimeoutStartSec=1h
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=300M
+MemorySwapMax=0
+NoNewPrivileges=true

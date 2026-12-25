@@ -1,0 +1,12 @@
+[Unit]
+Description=VictoriaMetrics single-node (90 days of homebox metrics, localhost only)
+After=network-online.target
+[Service]
+User=victoriametrics
+ExecStart=/usr/local/bin/victoria-metrics -storageDataPath=/var/lib/victoriametrics -retentionPeriod=90d -memory.allowedPercent=5 -httpListenAddr=127.0.0.1:8428 -promscrape.config=/etc/victoriametrics/scrape.yml
+StateDirectory=victoriametrics
+Restart=always
+MemoryMax=192M
+Nice=5
+[Install]
+WantedBy=multi-user.target
